@@ -115,6 +115,7 @@ footer .head { font-weight: 600; }
 #giftcards .tag { color: var(--tier); }
 .offer .challenge { color: #f08a80; font-weight: 600; }
 .row > .wide { flex: 2; }
+#overcount { flex: 0 0 auto; align-self: center; color: #9fb0bb; padding: 0 4px; }
 #targets button { padding: 0 2px; font-size: 13px; }
 #targets button.on, .speed.on { background: #e9e4d6; color: #161c20; font-weight: 600; }
 #nudge button { position: absolute; width: 44px; padding: 0; background: #e9e4d6e0; color: #161c20; border-radius: 50%; }
@@ -297,7 +298,7 @@ input { font: inherit; color: inherit; background: #161c20; border: 1px solid #4
         <button id="overagain">Same run again</button>
         <button id="overnew" class="go">New run</button>
       </div>
-      <div class="row"><button id="overshare">Share logs</button></div>
+      <div class="row"><button id="overshare">Share logs</button><span id="overcount"></span></div>
     </div>
   </footer>
   <div id="pilesheet" class="sheet" hidden>
@@ -2795,7 +2796,7 @@ var TD = globalThis.TD = globalThis.TD || {};
 (function () {
   const D = TD.data.board, B = TD.board, C = TD.combat, G = TD.run, K = TD.cards, V = TD.view, A = TD.art, MP = TD.map, M = TD.data.map;
   const $ = (id) => document.getElementById(id);
-  const SAVE = 'td0012-run-12', KEEP = 'td0012-keep', FEEDBACK = 'td0012-feedback'; // change the save number when old saves would no longer replay the same
+  const SAVE = 'td0012-run-12', KEEP = 'td0012-keep', FEEDBACK = 'td0012-feedback', KEEP_RUNS = 15; // change the save number when old saves would no longer replay the same
   const view = V.create($('board'));
   let run, lanes, every, dead = [], tags = [], dirty = true, mode = 'normal', effectChoice = 'random';
   let pick = null, road = null, spotAt = 0, preview = null; // placing a tile
@@ -3265,7 +3266,7 @@ var TD = globalThis.TD = globalThis.TD || {};
     for (const c of [...run.hand, ...run.draw, ...run.discard, ...run.gone]) deck[K.nameOf(c.id)] = (deck[K.nameOf(c.id)] || 0) + 1;
     store(FEEDBACK, [...feedback(), { date: new Date().toISOString().slice(0, 10), mode: run.mode.name, seed: run.seed, won: run.phase === 'won', wave: run.wave, row: run.row,
       base: run.base, keep: run.keep, played: run.tally, deck, relics: run.relics.map((id) => G.relicDef(id).name), effect: run.effect ? G.effectDef(run.effect).name : 'none', answers: {},
-      log: runLog(savedRun()), save: { ...savedRun(), version: SAVE } }]);
+      log: runLog(savedRun()), save: { ...savedRun(), version: SAVE } }].slice(-KEEP_RUNS)); // only the last 15 runs are kept, so the browser's storage can't fill up
     survey(true);
   }
 
@@ -3433,6 +3434,7 @@ var TD = globalThis.TD = globalThis.TD || {};
     catch (e) { box.focus(); box.select(); toast('Press Ctrl+C to copy the selected text.'); }
   }
   function drawOver() {
+    $('overcount').textContent = 'Run ' + Math.max(1, feedback().length); // how many runs Share logs will send (the last 15 are kept)
     const won = run.phase === 'won', head = el('div', won ? 'You beat the boss!' : `Your base fell on wave ${run.wave}, row ${run.row}`, 'head');
     lines($('overtext'), head, `${run.keep} Keep points from this run, ${keepTotal()} in total.`, el('small', `${run.mode.name}, seed ${run.seed}. Base ${run.base}, ${run.coins} coins, ${run.towers.length} towers.${run.relics.length ? ' Relics: ' + run.relics.map((id) => G.relicDef(id).name).join(', ') + '.' : ''}${run.effect ? ' Boss effect: ' + G.effectDef(run.effect).name + '.' : ''} The Keep to spend points in isn't built yet.`));
   }
