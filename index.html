@@ -236,7 +236,7 @@ input { font: inherit; color: inherit; background: #161c20; border: 1px solid #4
       <div class="row">
         <button id="cback">Back</button>
         <button id="csell">Sell</button>
-        <button id="cplay" class="go">Play</button>
+        <button id="cplay" class="go">Place</button>
       </div>
     </div>
     <div id="towering" hidden>
@@ -3026,7 +3026,7 @@ var TD = globalThis.TD = globalThis.TD || {};
     const why = K.why(run, c.uid, aimed || undefined);
     name.style.setProperty('--tier', t.color);
     head.append(el('b', K.nameOf(c.id)), el('span', `, ${K.cost(run, c.id)} mana, `), name);
-    const hint = { tower: 'Tap a tower.', move: 'Tap the tower to move, then Play to choose where it goes.', road: 'Tap a road cell.', end: 'Tap a letter where a road meets the fog.', tile: 'Tap a tile.' }[!d.wave && d.target];
+    const hint = { tower: 'Tap a tower.', move: 'Tap the tower to move, then Place to choose where it goes.', road: 'Tap a road cell.', end: 'Tap a letter where a road meets the fog.', tile: 'Tap a tile.' }[!d.wave && d.target];
     lines($('cardtext'), head, textOf(c.id), why && (aimed || !d.target || d.wave || /mana/.test(why)) ? el('div', why + '.', 'bad') : hint && !aimed ? el('div', hint) : '');
     $('cplay').disabled = !!why;
     sellButton($('csell'), c.uid);
