@@ -138,6 +138,24 @@ input { font: inherit; color: inherit; background: #161c20; border: 1px solid #4
 #version { font-size: 12px; font-weight: 400; opacity: .6; }
 .cardbtn.free { box-shadow: 0 0 0 2px #7fe08a, 0 0 12px #7fe08a; }
 #infotext .kills { color: #c9cfc9; font-weight: normal; font-size: 13px; }
+
+/* The Keep and the deck builder */
+.branch { border-top: 1px solid #3a4650; padding: 8px 0; }
+.branch h3 { margin: 0 0 2px; font-size: 16px; }
+.branch > small { color: #c9cfc9; }
+.branch ol { margin: 6px 0; padding-left: 20px; }
+.branch li { font-size: 13.5px; margin: 3px 0; }
+.branch li.got { color: #7fe08a; }
+.branch li.later { opacity: .55; }
+.branch li button { min-height: 36px; margin-left: 6px; padding: 0 10px; }
+#decklist, #deckadd { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+#deckadd { max-height: 30vh; overflow: auto; }
+#decklist .slot { display: flex; flex-direction: column; gap: 3px; }
+#decklist .slot button:not(.cardbtn) { min-height: 32px; padding: 0 2px; font-size: 12px; }
+#decklist .slot button.on { background: #2f6b3c; }
+#decklist .cardbtn, #deckadd .cardbtn { min-height: 76px; padding-top: 22px; }
+#deckstatus.bad { color: #ff9a8a; }
+#keepsheet .card, #decksheet .card { max-width: 520px; }
 </style>
 </head>
 <body>
@@ -306,6 +324,7 @@ input { font: inherit; color: inherit; background: #161c20; border: 1px solid #4
         <button id="overagain">Same run again</button>
         <button id="overnew" class="go">New run</button>
       </div>
+      <div class="row"><button id="overkeep">Keep</button><button id="overdeck">Deck</button></div>
       <div class="row"><button id="overshare">Share logs</button><span id="overcount"></span></div>
     </div>
   </footer>
@@ -329,6 +348,26 @@ input { font: inherit; color: inherit; background: #161c20; border: 1px solid #4
       <h2>Your deck</h2>
       <div id="pilelist"></div>
       <div class="row"><button id="pileclose">Close</button></div>
+    </div>
+  </div>
+  <div id="keepsheet" class="sheet" hidden>
+    <div class="card">
+      <h2>The Keep</h2>
+      <p id="keeppoints"></p>
+      <div id="keepbranches"></div>
+      <div class="row" id="keeptest" hidden><button id="keepgive">+500 points (test)</button><button id="keepreset">Reset the Keep (test)</button></div>
+      <div class="row"><button id="keepdeck">Deck</button><button id="keepclose" class="go">Close</button></div>
+    </div>
+  </div>
+  <div id="decksheet" class="sheet" hidden>
+    <div class="card">
+      <h2>Starting deck</h2>
+      <p id="decknote"></p>
+      <div id="decklist"></div>
+      <p id="deckstatus"></p>
+      <h3>Add a card</h3>
+      <div id="deckadd"></div>
+      <div class="row"><button id="deckdefault">Default deck</button><button id="deckclose" class="go">Done</button></div>
     </div>
   </div>
   <div id="picksheet" class="sheet" hidden>
@@ -359,7 +398,7 @@ input { font: inherit; color: inherit; background: #161c20; border: 1px solid #4
   <div id="sheet" class="sheet" hidden>
     <div class="card">
       <h2>Card prototype <small id="version"></small></h2>
-      <p>Climb the map to the boss. At each fight: play cards with mana, fight the wave, choose a tile, then buy cards. Danger, relics, one boss effect a run and the map are in. The Keep isn't yet.</p>
+      <p>Climb the map to the boss. At each fight: play cards with mana, fight the wave, choose a tile, then buy cards. Danger, relics, one boss effect a run and the map are in. Spend Keep points in the Keep, and build your starting deck under Deck.</p>
       <ul>
         <li><b>Map:</b> 15 rows, then the boss. Tap a glowing stop to go there. Every route has 7-9 fights, and routes cross, so you can change your mind. Rows more than 3 ahead are in fog. ▲ (M) shows the map at any time. Stronger enemies, more mana and better shop cards come with each row.</li>
         <li><b>Stops:</b> ⚔ wave, ☠ elite (the Warlord: a relic, and every tile has a bonus), $ shop (cards, a relic, healing, an upgrade, copy a card, buy a tile with a bonus and place it at once, sell cards for good, Relocate), ♨ rest (heal 6 or upgrade a card free), ◆ treasure (a relic or coins, or both for Danger), ? unknown (an event, a fight, a shop or treasure), ♛ boss.</li>
@@ -383,6 +422,7 @@ input { font: inherit; color: inherit; background: #161c20; border: 1px solid #4
       <label class="row" for="effectpick">Boss effect for the next run: <select id="effectpick"></select></label>
       <p id="effecttext"></p>
       <p class="seed">This run: <b id="seed"></b>. Keep points so far: <b id="keeptotal"></b></p>
+      <div class="row"><button id="keepbtn">Keep</button><button id="deckbtn">Deck</button></div>
       <div class="row">
         <button id="again">Restart this run</button>
         <button id="newrun" class="go">New run</button>
@@ -394,7 +434,7 @@ input { font: inherit; color: inherit; background: #161c20; border: 1px solid #4
     </div>
   </div>
 </main>
-<script>globalThis.TD = { data: {"board":{"worldBlocks":100,"cellsPerBlock":3,"laneCap":5,"skipCost":250,"ringChance":0.33,"forkShort":0.7,"connectChance":0.6,"tunnelChance":0.15,"start":{"k":4,"base":[1,1]},"modes":[{"id":"normal","name":"Normal","waveEnemies":1.75,"waveHealth":1.75,"ramp":[0,0.2,0.47,0.67],"laneCoins":3,"dangerPerWave":0,"waveCoins":1,"keepPoints":1,"roads":[[5,8]],"opensForWave":[],"text":"One road into your base. More enemies and health from wave 2: +15%, then +35%, +50%, and +75% from wave 5."},{"id":"hard","name":"Hard","laneCoins":5,"dangerPerWave":3,"waveCoins":1.25,"keepPoints":1.5,"roads":[[5,8],[5,8]],"opensForWave":[3],"text":"Two roads into your base. The second opens after wave 2."},{"id":"nightmare","name":"Nightmare","laneCoins":5,"dangerPerWave":6,"waveCoins":1.5,"keepPoints":2,"roads":[[5,8],[4,8],[4,8]],"opensForWave":[2,3],"text":"Three roads into your base. The second opens for wave 2, the third for wave 3."}],"sizes":[{"k":2,"name":"6x6","ends":[2,2],"coins":20,"bonusChance":0.1},{"k":3,"name":"9x9","ends":[2,3],"coins":10,"bonusChance":0.25},{"k":4,"name":"12x12","ends":[2,4],"coins":0,"bonusChance":0.4}],"structures":{"size":2,"reach":4,"chance":{"2":0.1,"3":0.2,"4":0.3},"perTile":0.03,"maxChance":0.6,"note":"reach is measured from the middle of the structure; a tower counts if the middle of any of its cells is that close. Chance grows by perTile for every tile already on the board, so far tiles have more.","kinds":[{"id":"damage","name":"Damage structure","damage":1.5,"color":"#c0503a","mark":"+","text":"Towers within reach do 50% more damage"},{"id":"speed","name":"Speed structure","faster":1.25,"color":"#d9a33a","mark":">","text":"Towers within reach fire 25% faster"},{"id":"range","name":"Range structure","range":1.5,"color":"#4a8fc0","mark":"o","text":"Towers within reach get +1.5 range"}]},"bonuses":[{"id":"high","name":"High Ground","text":"+25% range here, one extra road","extraEnd":true,"color":"#8d8a5a"},{"id":"spring","name":"Mana Spring","text":"+1 mana each wave, one extra road","extraEnd":true,"color":"#4f7f95"},{"id":"gold","name":"Gold Vein","text":"More coins for kills here, enemies faster","extraEnd":false,"color":"#9a7a3c"},{"id":"swamp","name":"Swamp","text":"Enemies slower here, towers fire slower","extraEnd":false,"color":"#57665a"},{"id":"war","name":"War Camp","challenge":true,"danger":5,"enemies":6,"laneCoins":1.25,"extraEnd":false,"color":"#8a4030","text":"6 more enemies a wave come along this tile's lane, and that lane pays 25% more coins"},{"id":"swift","name":"Swift Road","challenge":true,"danger":5,"speed":1.25,"coins":2,"extraEnd":false,"color":"#9a6a30","text":"Enemies are 25% faster on this tile, and kills here pay 2 more coins"},{"id":"cursed","name":"Cursed Spring","challenge":true,"danger":10,"health":0.1,"mana":1,"extraEnd":false,"color":"#6a3f7a","text":"All enemies have 10% more health, and you get +1 mana every wave"}]},"cards":{"hand":5,"drawMore":{"mana":1,"cards":2},"sellTower":0.5,"undoMana":1,"towerShare":0.4,"priceRise":1.25,"reroll":15,"top":10,"upgradeNote":"An upgraded card has + after its name. Upgraded towers start at level 2.","tiers":[{"id":"C","name":"Common","price":20,"color":"#b9c0b8"},{"id":"U","name":"Uncommon","price":35,"color":"#6fd08c"},{"id":"R","name":"Rare","price":60,"color":"#5aa9ff"},{"id":"E","name":"Epic","price":90,"color":"#c58bff"},{"id":"L","name":"Legendary","price":130,"color":"#ffb347"}],"odds":{"from":{"row":5,"of1000":[710,220,50,15,5]},"to":{"row":15,"of1000":[300,280,200,120,100]}},"sell":[{"toRow":5,"cards":2},{"toRow":10,"cards":4},{"toRow":99,"cards":99}],"start":{"hand":["bolt","bolt","cannon","frost","sharpen"],"draw":["bolt","overcharge","scout","guard","tar"]},"list":[{"id":"bolt","tier":"C","tower":true,"up":{"level":2}},{"id":"cannon","tier":"C","tower":true,"up":{"level":2}},{"id":"longshot","tier":"U","tower":true,"up":{"level":2}},{"id":"frost","tier":"C","tower":true,"up":{"level":2}},{"id":"flak","tier":"C","tower":true,"up":{"level":2}},{"id":"scout","name":"Scout Ahead","tier":"C","cost":1,"draw":2,"text":"Draw 2 cards.","up":{"draw":3,"text":"Draw 3 cards."}},{"id":"surge","name":"Surge","tier":"U","cost":0,"mana":2,"exhaust":true,"text":"Gain 2 mana.","up":{"mana":3,"text":"Gain 3 mana."}},{"id":"overcharge","name":"Overcharge","tier":"C","cost":1,"target":"tower","faster":1.5,"text":"One tower fires 50% faster this wave.","up":{"faster":1.75,"text":"One tower fires 75% faster this wave."}},{"id":"sharpen","name":"Sharpen","tier":"C","cost":1,"target":"tower","damage":1.5,"text":"One tower does 50% more damage this wave.","up":{"damage":1.75,"text":"One tower does 75% more damage this wave."}},{"id":"mastercraft","name":"Master Craft","tier":"R","cost":2,"target":"tower","exhaust":true,"text":"One tower gains a level.","up":{"cost":1}},{"id":"spikes","name":"Spikes","tier":"C","cost":1,"target":"road","damage":8,"grows":true,"uses":20,"text":"Goes on a road. Does 8 damage to each of the next 20 enemies on foot, then breaks.","up":{"uses":30,"text":"Goes on a road. Does 8 damage to each of the next 30 enemies on foot, then breaks."}},{"id":"tar","name":"Tar","tier":"C","cost":1,"target":"road","cells":3,"slow":0.4,"text":"3 road cells slow enemies by 40% this wave.","up":{"cells":5,"text":"5 road cells slow enemies by 40% this wave."}},{"id":"barricade","name":"Barricade","tier":"U","cost":2,"target":"end","exhaust":true,"text":"Closes one road into the fog until the boss. One road with room to grow must stay open.","up":{"cost":1}},{"id":"survey","name":"Survey","tier":"C","cost":1,"text":"You may swap the 3 tiles offered after this wave for new ones.","up":{"cost":0}},{"id":"guard","name":"Guard Wall","tier":"C","cost":1,"shield":3,"text":"The base ignores the first 3 damage this wave.","up":{"shield":5,"text":"The base ignores the first 5 damage this wave."}},{"id":"counter","name":"Counter-Battery","tier":"C","cost":1,"closer":3,"text":"Slingers stop 3 cells closer this wave.","up":{"closer":5,"text":"Slingers stop 5 cells closer this wave."}},{"id":"repair","name":"Repair","tier":"U","cost":2,"heal":3,"exhaust":true,"text":"The base heals 3.","up":{"heal":5,"text":"The base heals 5."}},{"id":"pockets","name":"Deep Pockets","tier":"U","cost":2,"power":true,"exhaust":true,"coins":10,"text":"+10 coins after each wave, until the boss.","up":{"coins":15,"text":"+15 coins after each wave, until the boss."}},{"id":"frostbite","name":"Frostbite","tier":"R","cost":1,"power":true,"exhaust":true,"more":0.2,"text":"Slowed enemies take 20% more damage, until the boss.","up":{"more":0.3,"text":"Slowed enemies take 30% more damage, until the boss."}},{"id":"foundations","name":"Deep Foundations","tier":"E","cost":2,"power":true,"exhaust":true,"shield":2,"text":"The base ignores the first 2 damage every wave, until the boss.","up":{"shield":3,"text":"The base ignores the first 3 damage every wave, until the boss."}},{"id":"killing","name":"Killing Ground","tier":"E","cost":1,"target":"tile","exhaust":true,"damage":1.5,"text":"Choose a tile. Towers touching it do 50% more damage until the boss.","up":{"damage":1.7,"text":"Choose a tile. Towers touching it do 70% more damage until the boss."}},{"id":"heirloom","name":"Heirloom","tier":"L","cost":0,"level":3,"text":"The next tower you place this wave starts at level 3.","up":{"towers":2,"text":"The next two towers you place this wave start at level 3."}},{"id":"orders","name":"Standing Orders","tier":"L","cost":2,"power":true,"exhaust":true,"less":2,"text":"From next wave, the first card you play each wave costs up to 2 less. Counts towards the +3 extra mana limit.","up":{"cost":1}},{"id":"provoke","name":"Provoke","tier":"C","cost":0,"challenge":true,"danger":5,"health":0.25,"coins":0.5,"text":"Enemies have 25% more health this wave. +50% coins from this wave. Danger +5, which stays after the wave.","up":{"coins":0.75,"text":"Enemies have 25% more health this wave. +75% coins from this wave. Danger +5, which stays after the wave."}},{"id":"march","name":"Forced March","tier":"C","cost":0,"challenge":true,"danger":5,"speed":0.2,"mana":2,"text":"Enemies are 20% faster this wave. +2 mana next wave. Danger +5, which stays after the wave.","up":{"mana":3,"text":"Enemies are 20% faster this wave. +3 mana next wave. Danger +5, which stays after the wave."}},{"id":"gates","name":"Open the Gates","tier":"U","cost":0,"challenge":true,"danger":5,"enemies":0.3,"coins":10,"text":"30% more enemies this wave. +10 coins for each open lane. Danger +5, which stays after the wave.","up":{"coins":15,"text":"30% more enemies this wave. +15 coins for each open lane. Danger +5, which stays after the wave."}},{"id":"oath","name":"Iron Oath","tier":"U","cost":1,"challenge":true,"power":true,"exhaust":true,"lasting":10,"health":0.1,"keep":3,"text":"Enemies have 10% more health until the boss. +3 Keep points for each wave won. Danger +10.","up":{"keep":5,"text":"Enemies have 10% more health until the boss. +5 Keep points for each wave won. Danger +10."}},{"id":"wild","name":"Wild Magic","tier":"R","cost":1,"challenge":true,"power":true,"exhaust":true,"lasting":10,"speed":0.1,"text":"Enemies are 10% faster until the boss. +1 mana every wave from the next one. Danger +10.","up":{"speed":0.05,"text":"Enemies are 5% faster until the boss. +1 mana every wave from the next one. Danger +10."}},{"id":"relocate","name":"Relocate","tier":"U","cost":2,"target":"move","shopOnly":true,"text":"Move one of your towers to any free cell. It keeps its level. Stays in your deck.","up":{"cost":1}},{"id":"freeze","name":"Deep Freeze","tier":"U","cost":2,"wave":true,"target":"point","radius":3,"time":2,"text":"During a wave: freezes all enemies within 3 cells of a point for 2s.","up":{"time":3,"text":"During a wave: freezes all enemies within 3 cells of a point for 3s."}},{"id":"shield","name":"Emergency Shield","tier":"C","cost":1,"wave":true,"shield":3,"text":"During a wave: the base ignores the next 3 damage.","up":{"shield":5,"text":"During a wave: the base ignores the next 5 damage."}},{"id":"snipe","name":"Snipe","tier":"C","cost":1,"wave":true,"target":"point","radius":2.5,"damage":60,"grows":true,"text":"During a wave: 60 damage to one enemy.","up":{"damage":90,"text":"During a wave: 90 damage to one enemy."}}]},"danger":{"max":100,"steps":[{"at":20,"name":"Noticed","killCoins":0.1,"text":"kills pay 10% more coins"},{"at":40,"name":"Hunted","mana":1,"text":"+1 mana every wave"},{"at":60,"name":"Marked","shopRows":5,"text":"the card shop shows better cards"},{"at":80,"name":"Cursed","mana":1,"text":"+1 mana every wave"},{"at":100,"name":"Doomed","bossCoins":2,"text":"double coins for the boss"}],"stakesFrom":1,"stakes":[{"id":"normal","name":"As shown","enemies":0,"coins":0,"danger":0,"gift":0,"text":"Fight the wave as shown."},{"id":"hard","name":"Hard","enemies":0.3,"coins":0.1,"danger":5,"gift":0,"text":"30% more enemies, and 10% more coins on top. +5 Danger, which stays after the wave."},{"id":"brutal","name":"Brutal","enemies":0.6,"coins":0.3,"danger":10,"gift":3,"text":"60% more enemies, 30% more coins on top, and a free card if you win: choose 1 of 3, any tier by chance. +10 Danger, which stays after the wave."}],"seal":5,"blood":{"C":5,"U":10,"R":15,"E":20,"L":30},"challengeChance":0.3},"effects":{"list":[{"id":"fog","name":"Thick Fog","killCoins":0.1,"text":"The wave preview shows which enemies come but not how many. Kills pay 10% more coins."},{"id":"earth","name":"Restless Earth","tunnelChance":0.4,"tunnelCoins":2,"text":"Dead ends have a 40% chance of a tunnel instead of 15%. Enemies from tunnels pay double coins."},{"id":"iron","name":"Iron Skin","health":1.25,"speed":0.9,"text":"Enemies have 25% more health, and are 10% slower."},{"id":"winds","name":"Swift Winds","speed":1.2,"health":0.9,"text":"Enemies are 20% faster, and have 10% less health."},{"id":"narrow","name":"Narrow Choice","tiles":2,"tileCoins":10,"freeTileCoins":5,"text":"2 tiles are offered instead of 3. Every tile pays 10 more coins, and 12x12 tiles pay 5."},{"id":"lean","name":"Lean Land","noTileCoins":true,"bonusChance":0.25,"text":"Tiles pay no coins. Bonus tiles are twice as common."},{"id":"heavyair","name":"Heavy Air","range":0.9,"faster":1.05,"text":"Tower range is 10% shorter. Towers fire 5% faster."},{"id":"hands","name":"Heavy Hands","firstCard":1,"draw":1,"text":"From wave 2, the first card you play each wave costs 1 more mana. Draw one more card each wave."},{"id":"siege","name":"Siege Season","slingers":1,"fromWave":3,"slingerCoins":2,"text":"One more Slinger in every wave from wave 3. Slingers pay double coins."},{"id":"open","name":"Open Country","cap":1,"laneCoins":2,"text":"The lane limit is 1 higher. Extra lanes pay 2 more coins each."},{"id":"ration","name":"Rationing","shop":2,"prices":0.9,"text":"The card shop shows 2 cards instead of 3. Cards cost 10% less."},{"id":"crowded","name":"Crowded Roads","enemies":1.15,"health":0.9,"text":"15% more enemies, and each has 10% less health."},{"id":"mending","name":"Mending Air","after":3,"heal":0.04,"text":"Enemies not hit for 3 seconds heal 4% of their health a second. Slowed enemies can't heal."},{"id":"thin","name":"Thin Walls","base":-4,"baseCards":1.5,"text":"The base has 4 less health. Cards that heal or shield the base work 50% better."}]},"enemies":{"health":10,"healthPerRow":0.2,"dangerHealth":0.005,"speed":1.5,"gap":0.5,"swarmGap":0.15,"tiles":{"goldSpeed":1.15,"goldCoins":1,"swampSpeed":0.8},"slinger":{"stop":10,"walk":4,"every":5,"damage":1,"shots":2,"creep":2},"healer":{"range":2.5,"every":1,"share":0.08},"warlord":{"below":0.5,"faster":1.3},"colossus":{"stopFor":4,"shot":2,"every":2,"hit":3},"control":{"reset":5},"types":{"grunt":{"name":"Grunt","health":1,"speed":1,"hits":1,"coins":1,"cost":1,"color":"#d9534f","shape":"circle","size":0.3},"runner":{"name":"Runner","health":0.5,"speed":2,"hits":1,"coins":1,"cost":1,"color":"#f0a04b","shape":"triangle","size":0.3},"brute":{"name":"Brute","health":4,"speed":0.6,"hits":3,"coins":4,"cost":4,"color":"#8c2f39","shape":"square","size":0.48},"swarm":{"name":"Swarm","health":0.2,"speed":1.2,"hits":1,"coins":0.25,"cost":1,"color":"#f2d35b","shape":"circle","size":0.18},"armoured":{"name":"Armoured","health":2,"speed":0.8,"hits":2,"coins":3,"cost":3,"armour":3,"color":"#8b95a1","shape":"hex","size":0.4},"flyer":{"name":"Flyer","health":0.8,"speed":1.1,"hits":1,"coins":3,"cost":3,"air":true,"color":"#e6e6fa","shape":"diamond","size":0.36},"slinger":{"name":"Slinger","health":1.2,"speed":0.9,"hits":1,"coins":3,"cost":3,"siege":true,"color":"#b5651d","shape":"pentagon","size":0.38},"healer":{"name":"Healer","health":1.2,"speed":0.9,"hits":1,"coins":3,"cost":3,"support":true,"color":"#5ecf8a","shape":"cross","size":0.38},"warlord":{"name":"Warlord","health":25,"speed":0.6,"hits":4,"coins":25,"cost":0,"big":true,"color":"#a3162b","shape":"star","size":0.75},"colossus":{"name":"Colossus","health":100,"speed":0.4,"hits":3,"coins":100,"cost":0,"big":true,"boss":true,"color":"#5a2a6e","shape":"hex","size":1.1}}},"logs":{"url":"https://script.google.com/macros/s/AKfycbwwh0VOYb2H6H8c9zxgAUc2vOpqrZ3GAADoU-kFWS6M-R_qrHwUt90oRqm2goakhLO-jw/exec","note":"Runs sent automatically (2 Dec 2026). url is the Google Apps Script web app from tools/log_collector.gs. Empty means nothing is sent. Only the online build (https) sends, never a local test page, and a player can turn it off in the menu."},"map":{"note":"The overmap. rows of stops, then the boss. Every route has fights (waves and elites) in the fights range, elites in the elites range, and a shop. Stops link to those up-left, up and up-right, so routes cross. Rows between the first (always a wave) and the last (always a rest) are planned: fightRows where every stop is a wave or an elite, mixedRows where each stop is a fight by mixedFight, and the rest quiet (shop, rest, treasure, unknown by the quiet odds). So every route has 1 + fightRows to 1 + fightRows + mixedRows fights.","rows":15,"cols":5,"perRow":[3,4],"diagonal":0.55,"fog":3,"fights":[7,9],"elites":[1,2],"eliteFrom":6,"plan":{"fightRows":6,"mixedRows":2,"mixedFight":0.5,"eliteChance":0.2},"quiet":{"shop":30,"rest":25,"treasure":20,"unknown":25},"mana":[{"toRow":5,"mana":3},{"toRow":10,"mana":4},{"toRow":99,"mana":5}],"unknown":{"event":50,"wave":25,"shop":15,"treasure":10},"stops":{"wave":{"name":"Wave","mark":"⚔","color":"#c9743f","text":"A fight"},"elite":{"name":"Elite wave","mark":"☠","color":"#d0473a","text":"The Warlord: a harder fight, a relic if he doesn't reach your base, and every tile offered has a bonus"},"shop":{"name":"Shop","mark":"$","color":"#e8b84a","text":"Buy cards, a relic, healing and an upgrade, or sell cards for good"},"rest":{"name":"Rest","mark":"♨","color":"#6fd08c","text":"Heal the base or upgrade a card"},"treasure":{"name":"Treasure","mark":"◆","color":"#5aa9ff","text":"A relic or a pile of coins"},"unknown":{"name":"Unknown","mark":"?","color":"#c58bff","text":"An event, a fight, a shop or treasure"},"boss":{"name":"Boss","mark":"♛","color":"#ff6b5a","text":"The Colossus"}},"rest":{"heal":6},"treasure":{"coins":[50,80],"cursedDanger":10},"store":{"cards":6,"rareChance":0.08,"upgrade":60,"relocateUpgrade":100,"heal":5,"healPrice":40,"dupExtra":25,"sellShare":0.5,"sellStart":5,"relocateAfter":0.5,"minDeck":8,"tiles":3,"tilePrice":50},"events":[{"id":"camp","name":"Abandoned camp","text":"Someone left in a hurry. Supplies are scattered between the tents, and something glints further in.","options":[{"text":"Take the supplies: +40 coins","coins":40},{"text":"Search deeper: +90 coins, +10 Danger","coins":90,"danger":10},{"text":"Leave"}]},{"id":"forge","name":"Old forge","text":"The fire is still warm. A smith could improve one of your cards here.","options":[{"text":"Work the forge: upgrade a random card","upgrade":1},{"text":"Work it hard: upgrade 2 random cards, +10 Danger","upgrade":2,"danger":10},{"text":"Leave"}]},{"id":"merchant","name":"Wandering merchant","text":"A merchant with one cart offers you a crate. The lids are loose, so you can see what's inside.","options":[{"text":"Pay 30 coins: a rare card","pay":30,"card":"R"},{"text":"Pay 70 coins: an epic card","pay":70,"card":"E"},{"text":"Leave"}]},{"id":"hospital","name":"Field hospital","text":"Medics are tending soldiers on the road. They could help your base.","options":[{"text":"Rest here: heal the base 4","heal":4},{"text":"Pay 40 coins: heal the base 10","pay":40,"heal":10},{"text":"Leave"}]},{"id":"idol","name":"Cursed idol","text":"A stone idol hums in the fog. Whoever takes it is noticed.","options":[{"text":"Take it: a random relic, +15 Danger","relic":1,"danger":15},{"text":"Leave"}]},{"id":"gamble","name":"Dice by the road","text":"Two soldiers are throwing dice and want a third player.","options":[{"text":"Bet 30 coins: 1 in 2 to win 80","pay":30,"gamble":{"chance":0.5,"coins":80}},{"text":"Leave"}]},{"id":"blood","name":"Blood oath","text":"A banner of the enemy lies in the mud. Burning it will anger them, and pay well.","options":[{"text":"Lose 3 base health: +60 coins","hurt":3,"coins":60},{"text":"Burn it: +70 coins, +10 Danger","coins":70,"danger":10},{"text":"Leave"}]}]},"relics":{"choose":3,"note":"Relics have tiers like cards. odds say how likely each tier is for each place a relic comes from; a tier with nothing left is skipped.","tiers":{"common":{"name":"Common","color":"#b8c0b8","price":50},"uncommon":{"name":"Uncommon","color":"#5fb8ff","price":90},"rare":{"name":"Rare","color":"#ffd479","price":150}},"odds":{"shop":{"common":75,"uncommon":25},"glow":{"rare":1},"warlord":{"uncommon":2,"rare":1},"treasure":{"common":60,"uncommon":30,"rare":10},"event":{"common":60,"uncommon":30,"rare":10},"danger":{"rare":1}},"list":[{"id":"clover","tier":"uncommon","name":"Clover","chance":0.15,"text":"Each wave, a 15% chance that one card in your hand costs 0 mana"},{"id":"purse","tier":"uncommon","name":"Coin Purse","coins":5,"text":"+5 coins after each wave won"},{"id":"token","tier":"uncommon","name":"Bargain Token","less":10,"text":"The first card you buy each wave costs 10 coins less"},{"id":"walls","tier":"rare","name":"Thick Walls","text":"The first enemy to get through each wave does no damage"},{"id":"arrows","tier":"uncommon","name":"Sharp Arrows","damage":1.2,"text":"Bolts do 20% more damage"},{"id":"core","tier":"uncommon","name":"Cold Core","linger":1,"text":"Frost's slow lasts 1 second after an enemy leaves its range"},{"id":"barrel","tier":"uncommon","name":"Long Barrel","from":6,"range":1,"text":"Towers with range 6 or more get +1 range"},{"id":"flag","tier":"rare","name":"Outrider's Flag","damage":1.15,"text":"Towers off the starting tile do 15% more damage"},{"id":"compass","tier":"rare","name":"Compass","tiles":4,"text":"Choose from 4 tiles instead of 3"},{"id":"patch","tier":"common","name":"Patched Wall","ignore":1,"text":"The first 1 damage to the base each wave is ignored"},{"id":"copper","tier":"common","name":"Copper Coin","coins":2,"text":"+2 coins after each wave won"},{"id":"whetstone","tier":"common","name":"Whetstone","damage":1.05,"text":"All towers do 5% more damage"},{"id":"spyglass","tier":"common","name":"Spyglass","range":0.5,"text":"Bolts get +0.5 range"},{"id":"heavy","tier":"common","name":"Heavy Shot","splash":1.1,"text":"Cannon splash is 10% wider"},{"id":"charm","tier":"common","name":"Frost Charm","slow":1.1,"text":"Frost slows 10% more"},{"id":"hook","tier":"common","name":"Sky Hook","damage":1.1,"text":"Flak does 10% more damage"},{"id":"kit","tier":"common","name":"Field Kit","heal":2,"text":"Rest stops heal 2 more"},{"id":"ring","tier":"common","name":"Haggler's Ring","less":10,"text":"Healing in the map shop costs 10 coins less"},{"id":"penny","tier":"common","name":"Lucky Penny","coins":10,"text":"Treasure gives 10 more coins"}]},"towers":{"maxLevel":3,"frontier":20,"list":[{"id":"bolt","group":"damage","name":"Bolt","size":[1,1],"cost":1,"range":4,"damage":5,"every":0.5,"air":true,"ground":true,"color":"#e8b84a","text":"Steady single shots","level3":"Fires at two targets"},{"id":"cannon","group":"damage","name":"Cannon","size":[2,2],"cost":2,"range":3.5,"damage":8,"every":1.2,"splash":1.2,"splash3":1.8,"air":false,"ground":true,"color":"#c9743f","baseFaster":1.25,"text":"Splash, ground only. Fires 25% faster touching the base.","level3":"Bigger blast"},{"id":"longshot","group":"damage","name":"Longshot","size":[1,2],"cost":3,"aim":"support","range":9,"damage":40,"every":2,"air":true,"ground":true,"color":"#7d8fd6","frontierDamage":1.25,"text":"Slow, very heavy hits. +25% damage 20 or more cells from the base.","level3":"Passes through to one more enemy"},{"id":"frost","group":"damage","name":"Frost","size":[2,2],"cost":2,"range":3,"slow":0.3,"chill":1,"chillEvery":2,"every":0,"air":true,"ground":true,"color":"#6cc7d8","freezeEvery":5,"freezeFor":0.8,"text":"Slows everything in range by 30%, and slowed enemies take 1 damage every 2s","level3":"Freezes for a moment now and then"},{"id":"flak","group":"damage","name":"Flak","size":[1,2],"cost":2,"range":6,"damage":10,"every":0.8,"splash":1.5,"air":true,"ground":true,"groundShare":0.5,"color":"#a76fc4","baseRange":2,"groundFor":2,"text":"Splash against Flyers, half damage to ground. +2 range touching the base.","level3":"Pulls Flyers down for 2s"}],"merge":{"damage":2.4,"slow":1.2,"note":"Two plain level-3 towers of one kind merge into one II tower (Q144): 2.4x a level-3 tower's damage (20% more than the two), Frost slows 20% more. It can't level or fuse."},"combineNote":"Combining (Q117-Q121, fused Q143): play a different tower card onto any placed tower (any size or group since Q144; the footprint stays the placed tower's). The two fuse into one tower: attack is the tower that fires it, the other tower's trait rides on each shot, each half at about 75%. on: only when placed on that tower (both orders possible). Levelling the attack half doubles damage; levelling the other half makes its trait 50% stronger (traitUp). Level 3 of either half adds that tower's level-3 extra.","traitUp":1.5,"fused":[{"pair":["bolt","cannon"],"name":"Scattershot","attack":"cannon","range":3.5,"damage":6,"every":0.7,"splash":0.9,"air":true,"ground":true,"text":"Cannon blasts that fire faster and also hit Flyers"},{"pair":["bolt","longshot"],"name":"Spotter","attack":"longshot","range":7,"damage":31,"every":1.2,"air":true,"ground":true,"text":"Lighter Longshot hits, fired much faster, a bit less range"},{"pair":["bolt","frost"],"name":"Ice Bolt","attack":"bolt","range":4,"damage":5,"every":0.5,"air":true,"ground":true,"chillSlow":0.25,"chillFor":1.5,"chill":1,"text":"Bolt shots that slow what they hit by 25% for 1.5s, and slowed enemies take 1 damage every 2s"},{"pair":["bolt","flak"],"name":"Sky Bolt","attack":"bolt","range":5,"damage":5,"every":0.5,"airSplash":0.9,"air":true,"ground":true,"text":"Bolt shots that splash around Flyers"},{"pair":["cannon","frost"],"name":"Frost Cannon","attack":"cannon","range":3.5,"damage":7.5,"every":1.2,"splash":1.2,"air":false,"ground":true,"chillSlow":0.25,"chillFor":1.5,"chill":1,"text":"Cannon splash that slows what it hits by 25% for 1.5s, and slowed enemies take 1 damage every 2s"},{"pair":["cannon","longshot"],"name":"Siege Gun","attack":"cannon","range":7,"damage":25,"every":2,"splash":1,"air":false,"ground":true,"text":"Heavy Cannon blasts from long range, ground only"},{"pair":["cannon","flak"],"name":"Air Burst","attack":"cannon","range":4.5,"damage":7.5,"every":1,"splash":1.2,"air":true,"ground":true,"text":"Cannon splash that hits Flyers too"},{"pair":["longshot","frost"],"name":"Cold Snap","attack":"longshot","range":9,"damage":32,"every":2,"air":true,"ground":true,"chillSlow":0.25,"chillFor":2,"chill":1,"text":"Longshot hits that slow by 25% for 2s, and slowed enemies take 1 damage every 2s"},{"pair":["longshot","flak"],"on":"longshot","name":"Skypiercer","attack":"longshot","range":9,"damage":35,"every":2,"vsAir":1.5,"airSplash":0.9,"air":true,"ground":true,"text":"Longshot hits that do 50% more to Flyers and splash around them"},{"pair":["longshot","flak"],"on":"flak","name":"Flak Lance","attack":"flak","range":8,"damage":15,"every":1,"splash":1.5,"groundShare":0.5,"air":true,"ground":true,"text":"Heavier Flak with more range: splash, half damage to ground"},{"pair":["frost","flak"],"name":"Hailstorm","attack":"flak","range":6,"damage":9,"every":0.8,"splash":1.2,"groundShare":0.5,"air":true,"ground":true,"chillSlow":0.25,"chillFor":1.5,"chill":1,"text":"Flak splash that slows what it hits by 25% for 1.5s (half damage to ground), and slowed enemies take 1 damage every 2s"}],"tiles":{"highRange":1.25,"swampFire":0.85}},"version":{"version":"0.1","build":4,"note":"Shown as v0.1.<build>. node tools/publish_play.cjs adds 1 to build each time it puts the game online."},"waves":{"baseHealth":20,"extraManaCap":3,"keepPerWave":10,"keepBoss":50,"runnerShare":0.25,"swarmPacks":2,"swarmPack":8,"bossPulses":4,"bossSpread":0.55,"bossNote":"Boss wave: the other enemies come in bossPulses groups, the last one bossSpread of the way through the time the Colossus takes to walk its road (stops not counted), so they reach the base about when it does","limits":{"slinger":4,"healer":2},"waves":[{"row":1,"mana":3,"count":[20,24],"extra":0,"new":["grunt"]},{"row":3,"mana":3,"count":[25,29],"extra":9,"new":["runner","brute"]},{"row":5,"mana":3,"count":[30,35],"extra":12,"new":["swarm","slinger"],"limits":{"slinger":1}},{"row":7,"mana":4,"count":[36,41],"extra":15,"new":["armoured","flyer"]},{"row":9,"mana":4,"count":[42,48],"extra":18,"new":["healer"]},{"row":11,"mana":5,"count":[49,55],"extra":21,"new":[],"elite":"warlord"},{"row":13,"mana":5,"count":[56,63],"extra":25,"new":[]},{"row":14,"mana":5,"count":[64,72],"extra":30,"new":[]},{"row":15,"mana":5,"count":[24,28],"extra":12,"new":[],"boss":"colossus"}]}} };
+<script>globalThis.TD = { data: {"board":{"worldBlocks":100,"cellsPerBlock":3,"laneCap":5,"skipCost":250,"ringChance":0.33,"forkShort":0.7,"connectChance":0.6,"tunnelChance":0.15,"start":{"k":4,"base":[1,1]},"modes":[{"id":"normal","name":"Normal","waveEnemies":1.75,"waveHealth":1.75,"ramp":[0,0.2,0.47,0.67],"laneCoins":3,"dangerPerWave":0,"waveCoins":1,"keepPoints":1,"roads":[[5,8]],"opensForWave":[],"text":"One road into your base. More enemies and health from wave 2: +15%, then +35%, +50%, and +75% from wave 5."},{"id":"hard","name":"Hard","laneCoins":5,"dangerPerWave":3,"waveCoins":1.25,"keepPoints":1.5,"roads":[[5,8],[5,8]],"opensForWave":[3],"text":"Two roads into your base. The second opens after wave 2."},{"id":"nightmare","name":"Nightmare","laneCoins":5,"dangerPerWave":6,"waveCoins":1.5,"keepPoints":2,"roads":[[5,8],[4,8],[4,8]],"opensForWave":[2,3],"text":"Three roads into your base. The second opens for wave 2, the third for wave 3."}],"sizes":[{"k":2,"name":"6x6","ends":[2,2],"coins":20,"bonusChance":0.1},{"k":3,"name":"9x9","ends":[2,3],"coins":10,"bonusChance":0.25},{"k":4,"name":"12x12","ends":[2,4],"coins":0,"bonusChance":0.4}],"structures":{"size":2,"reach":4,"chance":{"2":0.1,"3":0.2,"4":0.3},"perTile":0.03,"maxChance":0.6,"note":"reach is measured from the middle of the structure; a tower counts if the middle of any of its cells is that close. Chance grows by perTile for every tile already on the board, so far tiles have more.","kinds":[{"id":"damage","name":"Damage structure","damage":1.5,"color":"#c0503a","mark":"+","text":"Towers within reach do 50% more damage"},{"id":"speed","name":"Speed structure","faster":1.25,"color":"#d9a33a","mark":">","text":"Towers within reach fire 25% faster"},{"id":"range","name":"Range structure","range":1.5,"color":"#4a8fc0","mark":"o","text":"Towers within reach get +1.5 range"}]},"bonuses":[{"id":"high","name":"High Ground","text":"+25% range here, one extra road","extraEnd":true,"color":"#8d8a5a"},{"id":"spring","name":"Mana Spring","text":"+1 mana each wave, one extra road","extraEnd":true,"color":"#4f7f95"},{"id":"gold","name":"Gold Vein","text":"More coins for kills here, enemies faster","extraEnd":false,"color":"#9a7a3c"},{"id":"swamp","name":"Swamp","text":"Enemies slower here, towers fire slower","extraEnd":false,"color":"#57665a"},{"id":"war","name":"War Camp","challenge":true,"danger":5,"enemies":6,"laneCoins":1.25,"extraEnd":false,"color":"#8a4030","text":"6 more enemies a wave come along this tile's lane, and that lane pays 25% more coins"},{"id":"swift","name":"Swift Road","challenge":true,"danger":5,"speed":1.25,"coins":2,"extraEnd":false,"color":"#9a6a30","text":"Enemies are 25% faster on this tile, and kills here pay 2 more coins"},{"id":"cursed","name":"Cursed Spring","challenge":true,"danger":10,"health":0.1,"mana":1,"extraEnd":false,"color":"#6a3f7a","text":"All enemies have 10% more health, and you get +1 mana every wave"}]},"cards":{"hand":5,"drawMore":{"mana":1,"cards":2},"sellTower":0.5,"undoMana":1,"towerShare":0.4,"priceRise":1.25,"reroll":15,"top":10,"upgradeNote":"An upgraded card has + after its name. Upgraded towers start at level 2.","tiers":[{"id":"C","name":"Common","price":20,"color":"#b9c0b8"},{"id":"U","name":"Uncommon","price":35,"color":"#6fd08c"},{"id":"R","name":"Rare","price":60,"color":"#5aa9ff"},{"id":"E","name":"Epic","price":90,"color":"#c58bff"},{"id":"L","name":"Legendary","price":130,"color":"#ffb347"}],"odds":{"from":{"row":5,"of1000":[710,220,50,15,5]},"to":{"row":15,"of1000":[300,280,200,120,100]}},"sell":[{"toRow":5,"cards":2},{"toRow":10,"cards":4},{"toRow":99,"cards":99}],"start":{"hand":["bolt","bolt","cannon","frost","sharpen"],"draw":["bolt","overcharge","scout","guard","tar"]},"list":[{"id":"bolt","tier":"C","tower":true,"up":{"level":2}},{"id":"cannon","tier":"C","tower":true,"up":{"level":2}},{"id":"longshot","tier":"U","tower":true,"up":{"level":2}},{"id":"frost","tier":"C","tower":true,"up":{"level":2}},{"id":"flak","tier":"C","tower":true,"up":{"level":2}},{"id":"scout","name":"Scout Ahead","tier":"C","cost":1,"draw":2,"text":"Draw 2 cards.","up":{"draw":3,"text":"Draw 3 cards."}},{"id":"surge","name":"Surge","tier":"U","cost":0,"mana":2,"exhaust":true,"text":"Gain 2 mana.","up":{"mana":3,"text":"Gain 3 mana."}},{"id":"overcharge","name":"Overcharge","tier":"C","cost":1,"target":"tower","faster":1.5,"text":"One tower fires 50% faster this wave.","up":{"faster":1.75,"text":"One tower fires 75% faster this wave."}},{"id":"sharpen","name":"Sharpen","tier":"C","cost":1,"target":"tower","damage":1.5,"text":"One tower does 50% more damage this wave.","up":{"damage":1.75,"text":"One tower does 75% more damage this wave."}},{"id":"mastercraft","name":"Master Craft","tier":"R","cost":2,"target":"tower","exhaust":true,"text":"One tower gains a level.","up":{"cost":1}},{"id":"spikes","name":"Spikes","tier":"C","cost":1,"target":"road","damage":8,"grows":true,"uses":20,"text":"Goes on a road. Does 8 damage to each of the next 20 enemies on foot, then breaks.","up":{"uses":30,"text":"Goes on a road. Does 8 damage to each of the next 30 enemies on foot, then breaks."}},{"id":"tar","name":"Tar","tier":"C","cost":1,"target":"road","cells":3,"slow":0.4,"text":"3 road cells slow enemies by 40% this wave.","up":{"cells":5,"text":"5 road cells slow enemies by 40% this wave."}},{"id":"barricade","name":"Barricade","tier":"U","cost":2,"target":"end","exhaust":true,"text":"Closes one road into the fog until the boss. One road with room to grow must stay open.","up":{"cost":1}},{"id":"survey","name":"Survey","tier":"C","cost":1,"text":"You may swap the 3 tiles offered after this wave for new ones.","up":{"cost":0}},{"id":"guard","name":"Guard Wall","tier":"C","cost":1,"shield":3,"text":"The base ignores the first 3 damage this wave.","up":{"shield":5,"text":"The base ignores the first 5 damage this wave."}},{"id":"counter","name":"Counter-Battery","tier":"C","cost":1,"closer":3,"text":"Slingers stop 3 cells closer this wave.","up":{"closer":5,"text":"Slingers stop 5 cells closer this wave."}},{"id":"repair","name":"Repair","tier":"U","cost":2,"heal":3,"exhaust":true,"text":"The base heals 3.","up":{"heal":5,"text":"The base heals 5."}},{"id":"pockets","name":"Deep Pockets","tier":"U","cost":2,"power":true,"exhaust":true,"coins":10,"text":"+10 coins after each wave, until the boss.","up":{"coins":15,"text":"+15 coins after each wave, until the boss."}},{"id":"frostbite","name":"Frostbite","tier":"R","cost":1,"power":true,"exhaust":true,"more":0.2,"text":"Slowed enemies take 20% more damage, until the boss.","up":{"more":0.3,"text":"Slowed enemies take 30% more damage, until the boss."}},{"id":"foundations","name":"Deep Foundations","tier":"E","cost":2,"power":true,"exhaust":true,"shield":2,"text":"The base ignores the first 2 damage every wave, until the boss.","up":{"shield":3,"text":"The base ignores the first 3 damage every wave, until the boss."}},{"id":"killing","name":"Killing Ground","tier":"E","cost":1,"target":"tile","exhaust":true,"damage":1.5,"text":"Choose a tile. Towers touching it do 50% more damage until the boss.","up":{"damage":1.7,"text":"Choose a tile. Towers touching it do 70% more damage until the boss."}},{"id":"heirloom","name":"Heirloom","tier":"L","cost":0,"level":3,"text":"The next tower you place this wave starts at level 3.","up":{"towers":2,"text":"The next two towers you place this wave start at level 3."}},{"id":"orders","name":"Standing Orders","tier":"L","cost":2,"power":true,"exhaust":true,"less":2,"text":"From next wave, the first card you play each wave costs up to 2 less. Counts towards the +3 extra mana limit.","up":{"cost":1}},{"id":"provoke","name":"Provoke","tier":"C","cost":0,"challenge":true,"danger":5,"health":0.25,"coins":0.5,"text":"Enemies have 25% more health this wave. +50% coins from this wave. Danger +5, which stays after the wave.","up":{"coins":0.75,"text":"Enemies have 25% more health this wave. +75% coins from this wave. Danger +5, which stays after the wave."}},{"id":"march","name":"Forced March","tier":"C","cost":0,"challenge":true,"danger":5,"speed":0.2,"mana":2,"text":"Enemies are 20% faster this wave. +2 mana next wave. Danger +5, which stays after the wave.","up":{"mana":3,"text":"Enemies are 20% faster this wave. +3 mana next wave. Danger +5, which stays after the wave."}},{"id":"gates","name":"Open the Gates","tier":"U","cost":0,"challenge":true,"danger":5,"enemies":0.3,"coins":10,"text":"30% more enemies this wave. +10 coins for each open lane. Danger +5, which stays after the wave.","up":{"coins":15,"text":"30% more enemies this wave. +15 coins for each open lane. Danger +5, which stays after the wave."}},{"id":"oath","name":"Iron Oath","tier":"U","cost":1,"challenge":true,"power":true,"exhaust":true,"lasting":10,"health":0.1,"keep":3,"text":"Enemies have 10% more health until the boss. +3 Keep points for each wave won. Danger +10.","up":{"keep":5,"text":"Enemies have 10% more health until the boss. +5 Keep points for each wave won. Danger +10."}},{"id":"wild","name":"Wild Magic","tier":"R","cost":1,"challenge":true,"power":true,"exhaust":true,"lasting":10,"speed":0.1,"text":"Enemies are 10% faster until the boss. +1 mana every wave from the next one. Danger +10.","up":{"speed":0.05,"text":"Enemies are 5% faster until the boss. +1 mana every wave from the next one. Danger +10."}},{"id":"relocate","name":"Relocate","tier":"U","cost":2,"target":"move","shopOnly":true,"text":"Move one of your towers to any free cell. It keeps its level. Stays in your deck.","up":{"cost":1}},{"id":"freeze","name":"Deep Freeze","tier":"U","cost":2,"wave":true,"target":"point","radius":3,"time":2,"text":"During a wave: freezes all enemies within 3 cells of a point for 2s.","up":{"time":3,"text":"During a wave: freezes all enemies within 3 cells of a point for 3s."}},{"id":"shield","name":"Emergency Shield","tier":"C","cost":1,"wave":true,"shield":3,"text":"During a wave: the base ignores the next 3 damage.","up":{"shield":5,"text":"During a wave: the base ignores the next 5 damage."}},{"id":"snipe","name":"Snipe","tier":"C","cost":1,"wave":true,"target":"point","radius":2.5,"damage":60,"grows":true,"text":"During a wave: 60 damage to one enemy.","up":{"damage":90,"text":"During a wave: 90 damage to one enemy."}}]},"danger":{"max":100,"steps":[{"at":20,"name":"Noticed","killCoins":0.1,"text":"kills pay 10% more coins"},{"at":40,"name":"Hunted","mana":1,"text":"+1 mana every wave"},{"at":60,"name":"Marked","shopRows":5,"text":"the card shop shows better cards"},{"at":80,"name":"Cursed","mana":1,"text":"+1 mana every wave"},{"at":100,"name":"Doomed","bossCoins":2,"text":"double coins for the boss"}],"stakesFrom":1,"stakes":[{"id":"normal","name":"As shown","enemies":0,"coins":0,"danger":0,"gift":0,"text":"Fight the wave as shown."},{"id":"hard","name":"Hard","enemies":0.3,"coins":0.1,"danger":5,"gift":0,"text":"30% more enemies, and 10% more coins on top. +5 Danger, which stays after the wave."},{"id":"brutal","name":"Brutal","enemies":0.6,"coins":0.3,"danger":10,"gift":3,"text":"60% more enemies, 30% more coins on top, and a free card if you win: choose 1 of 3, any tier by chance. +10 Danger, which stays after the wave."}],"seal":5,"blood":{"C":5,"U":10,"R":15,"E":20,"L":30},"challengeChance":0.3},"effects":{"list":[{"id":"fog","name":"Thick Fog","killCoins":0.1,"text":"The wave preview shows which enemies come but not how many. Kills pay 10% more coins."},{"id":"earth","name":"Restless Earth","tunnelChance":0.4,"tunnelCoins":2,"text":"Dead ends have a 40% chance of a tunnel instead of 15%. Enemies from tunnels pay double coins."},{"id":"iron","name":"Iron Skin","health":1.25,"speed":0.9,"text":"Enemies have 25% more health, and are 10% slower."},{"id":"winds","name":"Swift Winds","speed":1.2,"health":0.9,"text":"Enemies are 20% faster, and have 10% less health."},{"id":"narrow","name":"Narrow Choice","tiles":2,"tileCoins":10,"freeTileCoins":5,"text":"2 tiles are offered instead of 3. Every tile pays 10 more coins, and 12x12 tiles pay 5."},{"id":"lean","name":"Lean Land","noTileCoins":true,"bonusChance":0.25,"text":"Tiles pay no coins. Bonus tiles are twice as common."},{"id":"heavyair","name":"Heavy Air","range":0.9,"faster":1.05,"text":"Tower range is 10% shorter. Towers fire 5% faster."},{"id":"hands","name":"Heavy Hands","firstCard":1,"draw":1,"text":"From wave 2, the first card you play each wave costs 1 more mana. Draw one more card each wave."},{"id":"siege","name":"Siege Season","slingers":1,"fromWave":3,"slingerCoins":2,"text":"One more Slinger in every wave from wave 3. Slingers pay double coins."},{"id":"open","name":"Open Country","cap":1,"laneCoins":2,"text":"The lane limit is 1 higher. Extra lanes pay 2 more coins each."},{"id":"ration","name":"Rationing","shop":2,"prices":0.9,"text":"The card shop shows 2 cards instead of 3. Cards cost 10% less."},{"id":"crowded","name":"Crowded Roads","enemies":1.15,"health":0.9,"text":"15% more enemies, and each has 10% less health."},{"id":"mending","name":"Mending Air","after":3,"heal":0.04,"text":"Enemies not hit for 3 seconds heal 4% of their health a second. Slowed enemies can't heal."},{"id":"thin","name":"Thin Walls","base":-4,"baseCards":1.5,"text":"The base has 4 less health. Cards that heal or shield the base work 50% better."}]},"enemies":{"health":10,"healthPerRow":0.2,"dangerHealth":0.005,"speed":1.5,"gap":0.5,"swarmGap":0.15,"tiles":{"goldSpeed":1.15,"goldCoins":1,"swampSpeed":0.8},"slinger":{"stop":10,"walk":4,"every":5,"damage":1,"shots":2,"creep":2},"healer":{"range":2.5,"every":1,"share":0.08},"warlord":{"below":0.5,"faster":1.3},"colossus":{"stopFor":4,"shot":2,"every":2,"hit":3},"control":{"reset":5},"types":{"grunt":{"name":"Grunt","health":1,"speed":1,"hits":1,"coins":1,"cost":1,"color":"#d9534f","shape":"circle","size":0.3},"runner":{"name":"Runner","health":0.5,"speed":2,"hits":1,"coins":1,"cost":1,"color":"#f0a04b","shape":"triangle","size":0.3},"brute":{"name":"Brute","health":4,"speed":0.6,"hits":3,"coins":4,"cost":4,"color":"#8c2f39","shape":"square","size":0.48},"swarm":{"name":"Swarm","health":0.2,"speed":1.2,"hits":1,"coins":0.25,"cost":1,"color":"#f2d35b","shape":"circle","size":0.18},"armoured":{"name":"Armoured","health":2,"speed":0.8,"hits":2,"coins":3,"cost":3,"armour":3,"color":"#8b95a1","shape":"hex","size":0.4},"flyer":{"name":"Flyer","health":0.8,"speed":1.1,"hits":1,"coins":3,"cost":3,"air":true,"color":"#e6e6fa","shape":"diamond","size":0.36},"slinger":{"name":"Slinger","health":1.2,"speed":0.9,"hits":1,"coins":3,"cost":3,"siege":true,"color":"#b5651d","shape":"pentagon","size":0.38},"healer":{"name":"Healer","health":1.2,"speed":0.9,"hits":1,"coins":3,"cost":3,"support":true,"color":"#5ecf8a","shape":"cross","size":0.38},"warlord":{"name":"Warlord","health":25,"speed":0.6,"hits":4,"coins":25,"cost":0,"big":true,"color":"#a3162b","shape":"star","size":0.75},"colossus":{"name":"Colossus","health":100,"speed":0.4,"hits":3,"coins":100,"cost":0,"big":true,"boss":true,"color":"#5a2a6e","shape":"hex","size":1.1}}},"keep":{"note":"The Keep (KEEP.md, Q147). Four branches, each a line: a step needs the one before it. Points are earned in runs (waves.json keepPerWave, keepBoss).","deck":{"size":10,"copies":3,"towers":3,"never":["relocate"]},"unlocked":["bolt","cannon","frost","sharpen","overcharge","scout","guard","tar"],"testPoints":500,"branches":[{"id":"cards","name":"Cards","text":"Cards you can put in your starting deck. Every card can still show up in shops and rewards.","steps":[{"cost":60,"unlock":["longshot","flak","spikes"]},{"cost":100,"unlock":["snipe","survey","shield","counter"]},{"cost":140,"unlock":["surge","barricade","repair","pockets","freeze"]},{"cost":180,"unlock":["provoke","march","gates","oath"],"name":"Challenge cards"},{"cost":220,"unlock":["mastercraft","frostbite","wild"],"name":"Rares"},{"cost":240,"unlock":["foundations","killing"],"name":"Epics"},{"cost":260,"unlock":["heirloom","orders"],"name":"Legendaries"}]},{"id":"armoury","name":"Armoury","text":"Card and tower upgrades.","steps":[{"cost":100,"ups":1,"text":"1 card in your starting deck starts upgraded (+). Choose it in the deck builder."},{"cost":150,"restUps":1,"text":"A rest's upgrade upgrades 2 cards instead of 1"},{"cost":200,"ups":1,"text":"2 starting cards upgraded"},{"cost":250,"firstLevel":2,"text":"The first tower you place each run starts at level 2"},{"cost":300,"ups":1,"text":"3 starting cards upgraded"}]},{"id":"base","name":"Base","text":"Health and a shield for the base.","steps":[{"cost":60,"health":2,"text":"+2 base health (22)"},{"cost":100,"shield":3,"text":"Shield 3: each run starts with a shield that blocks the first 3 damage"},{"cost":140,"health":3,"text":"+3 base health (25)"},{"cost":180,"shield":2,"text":"Shield 5"},{"cost":220,"health":5,"text":"+5 base health (30)"}]},{"id":"luck","name":"Luck","text":"Better cards, your first hand and coins.","steps":[{"cost":80,"pick":1,"text":"Pick 1 card of your first hand, the rest dealt as now"},{"cost":120,"odds":[-20,0,20,0,0],"text":"Better tiers: every row's chances move 2 points from common to rare"},{"cost":160,"pick":1,"text":"Pick 2 cards of your first hand"},{"cost":180,"coins":25,"text":"Start each run with +25 coins"},{"cost":200,"odds":[-20,0,0,10,10],"text":"Better tiers: 2 more points move, to epic and legendary"},{"cost":240,"pick":3,"text":"Pick your whole first hand"}]}]},"logs":{"url":"https://script.google.com/macros/s/AKfycbwwh0VOYb2H6H8c9zxgAUc2vOpqrZ3GAADoU-kFWS6M-R_qrHwUt90oRqm2goakhLO-jw/exec","note":"Runs sent automatically (2 Dec 2026). url is the Google Apps Script web app from tools/log_collector.gs. Empty means nothing is sent. Only the online build (https) sends, never a local test page, and a player can turn it off in the menu."},"map":{"note":"The overmap. rows of stops, then the boss. Every route has fights (waves and elites) in the fights range, elites in the elites range, and a shop. Stops link to those up-left, up and up-right, so routes cross. Rows between the first (always a wave) and the last (always a rest) are planned: fightRows where every stop is a wave or an elite, mixedRows where each stop is a fight by mixedFight, and the rest quiet (shop, rest, treasure, unknown by the quiet odds). So every route has 1 + fightRows to 1 + fightRows + mixedRows fights.","rows":15,"cols":5,"perRow":[3,4],"diagonal":0.55,"fog":3,"fights":[7,9],"elites":[1,2],"eliteFrom":6,"plan":{"fightRows":6,"mixedRows":2,"mixedFight":0.5,"eliteChance":0.2},"quiet":{"shop":30,"rest":25,"treasure":20,"unknown":25},"mana":[{"toRow":5,"mana":3},{"toRow":10,"mana":4},{"toRow":99,"mana":5}],"unknown":{"event":50,"wave":25,"shop":15,"treasure":10},"stops":{"wave":{"name":"Wave","mark":"⚔","color":"#c9743f","text":"A fight"},"elite":{"name":"Elite wave","mark":"☠","color":"#d0473a","text":"The Warlord: a harder fight, a relic if he doesn't reach your base, and every tile offered has a bonus"},"shop":{"name":"Shop","mark":"$","color":"#e8b84a","text":"Buy cards, a relic, healing and an upgrade, or sell cards for good"},"rest":{"name":"Rest","mark":"♨","color":"#6fd08c","text":"Heal the base or upgrade a card"},"treasure":{"name":"Treasure","mark":"◆","color":"#5aa9ff","text":"A relic or a pile of coins"},"unknown":{"name":"Unknown","mark":"?","color":"#c58bff","text":"An event, a fight, a shop or treasure"},"boss":{"name":"Boss","mark":"♛","color":"#ff6b5a","text":"The Colossus"}},"rest":{"heal":6},"treasure":{"coins":[50,80],"cursedDanger":10},"store":{"cards":6,"rareChance":0.08,"upgrade":60,"relocateUpgrade":100,"heal":5,"healPrice":40,"dupExtra":25,"sellShare":0.5,"sellStart":5,"relocateAfter":0.5,"minDeck":8,"tiles":3,"tilePrice":50},"events":[{"id":"camp","name":"Abandoned camp","text":"Someone left in a hurry. Supplies are scattered between the tents, and something glints further in.","options":[{"text":"Take the supplies: +40 coins","coins":40},{"text":"Search deeper: +90 coins, +10 Danger","coins":90,"danger":10},{"text":"Leave"}]},{"id":"forge","name":"Old forge","text":"The fire is still warm. A smith could improve one of your cards here.","options":[{"text":"Work the forge: upgrade a random card","upgrade":1},{"text":"Work it hard: upgrade 2 random cards, +10 Danger","upgrade":2,"danger":10},{"text":"Leave"}]},{"id":"merchant","name":"Wandering merchant","text":"A merchant with one cart offers you a crate. The lids are loose, so you can see what's inside.","options":[{"text":"Pay 30 coins: a rare card","pay":30,"card":"R"},{"text":"Pay 70 coins: an epic card","pay":70,"card":"E"},{"text":"Leave"}]},{"id":"hospital","name":"Field hospital","text":"Medics are tending soldiers on the road. They could help your base.","options":[{"text":"Rest here: heal the base 4","heal":4},{"text":"Pay 40 coins: heal the base 10","pay":40,"heal":10},{"text":"Leave"}]},{"id":"idol","name":"Cursed idol","text":"A stone idol hums in the fog. Whoever takes it is noticed.","options":[{"text":"Take it: a random relic, +15 Danger","relic":1,"danger":15},{"text":"Leave"}]},{"id":"gamble","name":"Dice by the road","text":"Two soldiers are throwing dice and want a third player.","options":[{"text":"Bet 30 coins: 1 in 2 to win 80","pay":30,"gamble":{"chance":0.5,"coins":80}},{"text":"Leave"}]},{"id":"blood","name":"Blood oath","text":"A banner of the enemy lies in the mud. Burning it will anger them, and pay well.","options":[{"text":"Lose 3 base health: +60 coins","hurt":3,"coins":60},{"text":"Burn it: +70 coins, +10 Danger","coins":70,"danger":10},{"text":"Leave"}]}]},"relics":{"choose":3,"note":"Relics have tiers like cards. odds say how likely each tier is for each place a relic comes from; a tier with nothing left is skipped.","tiers":{"common":{"name":"Common","color":"#b8c0b8","price":50},"uncommon":{"name":"Uncommon","color":"#5fb8ff","price":90},"rare":{"name":"Rare","color":"#ffd479","price":150}},"odds":{"shop":{"common":75,"uncommon":25},"glow":{"rare":1},"warlord":{"uncommon":2,"rare":1},"treasure":{"common":60,"uncommon":30,"rare":10},"event":{"common":60,"uncommon":30,"rare":10},"danger":{"rare":1}},"list":[{"id":"clover","tier":"uncommon","name":"Clover","chance":0.15,"text":"Each wave, a 15% chance that one card in your hand costs 0 mana"},{"id":"purse","tier":"uncommon","name":"Coin Purse","coins":5,"text":"+5 coins after each wave won"},{"id":"token","tier":"uncommon","name":"Bargain Token","less":10,"text":"The first card you buy each wave costs 10 coins less"},{"id":"walls","tier":"rare","name":"Thick Walls","text":"The first enemy to get through each wave does no damage"},{"id":"arrows","tier":"uncommon","name":"Sharp Arrows","damage":1.2,"text":"Bolts do 20% more damage"},{"id":"core","tier":"uncommon","name":"Cold Core","linger":1,"text":"Frost's slow lasts 1 second after an enemy leaves its range"},{"id":"barrel","tier":"uncommon","name":"Long Barrel","from":6,"range":1,"text":"Towers with range 6 or more get +1 range"},{"id":"flag","tier":"rare","name":"Outrider's Flag","damage":1.15,"text":"Towers off the starting tile do 15% more damage"},{"id":"compass","tier":"rare","name":"Compass","tiles":4,"text":"Choose from 4 tiles instead of 3"},{"id":"patch","tier":"common","name":"Patched Wall","ignore":1,"text":"The first 1 damage to the base each wave is ignored"},{"id":"copper","tier":"common","name":"Copper Coin","coins":2,"text":"+2 coins after each wave won"},{"id":"whetstone","tier":"common","name":"Whetstone","damage":1.05,"text":"All towers do 5% more damage"},{"id":"spyglass","tier":"common","name":"Spyglass","range":0.5,"text":"Bolts get +0.5 range"},{"id":"heavy","tier":"common","name":"Heavy Shot","splash":1.1,"text":"Cannon splash is 10% wider"},{"id":"charm","tier":"common","name":"Frost Charm","slow":1.1,"text":"Frost slows 10% more"},{"id":"hook","tier":"common","name":"Sky Hook","damage":1.1,"text":"Flak does 10% more damage"},{"id":"kit","tier":"common","name":"Field Kit","heal":2,"text":"Rest stops heal 2 more"},{"id":"ring","tier":"common","name":"Haggler's Ring","less":10,"text":"Healing in the map shop costs 10 coins less"},{"id":"penny","tier":"common","name":"Lucky Penny","coins":10,"text":"Treasure gives 10 more coins"}]},"towers":{"maxLevel":3,"frontier":20,"list":[{"id":"bolt","group":"damage","name":"Bolt","size":[1,1],"cost":1,"range":4,"damage":5,"every":0.5,"air":true,"ground":true,"color":"#e8b84a","text":"Steady single shots","level3":"Fires at two targets"},{"id":"cannon","group":"damage","name":"Cannon","size":[2,2],"cost":2,"range":3.5,"damage":8,"every":1.2,"splash":1.2,"splash3":1.8,"air":false,"ground":true,"color":"#c9743f","baseFaster":1.25,"text":"Splash, ground only. Fires 25% faster touching the base.","level3":"Bigger blast"},{"id":"longshot","group":"damage","name":"Longshot","size":[1,2],"cost":3,"aim":"support","range":9,"damage":40,"every":2,"air":true,"ground":true,"color":"#7d8fd6","frontierDamage":1.25,"text":"Slow, very heavy hits. +25% damage 20 or more cells from the base.","level3":"Passes through to one more enemy"},{"id":"frost","group":"damage","name":"Frost","size":[2,2],"cost":2,"range":3,"slow":0.3,"chill":1,"chillEvery":2,"every":0,"air":true,"ground":true,"color":"#6cc7d8","freezeEvery":5,"freezeFor":0.8,"text":"Slows everything in range by 30%, and slowed enemies take 1 damage every 2s","level3":"Freezes for a moment now and then"},{"id":"flak","group":"damage","name":"Flak","size":[1,2],"cost":2,"range":6,"damage":10,"every":0.8,"splash":1.5,"air":true,"ground":true,"groundShare":0.5,"color":"#a76fc4","baseRange":2,"groundFor":2,"text":"Splash against Flyers, half damage to ground. +2 range touching the base.","level3":"Pulls Flyers down for 2s"}],"merge":{"damage":2.4,"slow":1.2,"note":"Two plain level-3 towers of one kind merge into one II tower (Q144): 2.4x a level-3 tower's damage (20% more than the two), Frost slows 20% more. It can't level or fuse."},"combineNote":"Combining (Q117-Q121, fused Q143): play a different tower card onto any placed tower (any size or group since Q144; the footprint stays the placed tower's). The two fuse into one tower: attack is the tower that fires it, the other tower's trait rides on each shot, each half at about 75%. on: only when placed on that tower (both orders possible). Levelling the attack half doubles damage; levelling the other half makes its trait 50% stronger (traitUp). Level 3 of either half adds that tower's level-3 extra.","traitUp":1.5,"fused":[{"pair":["bolt","cannon"],"name":"Scattershot","attack":"cannon","range":3.5,"damage":6,"every":0.7,"splash":0.9,"air":true,"ground":true,"text":"Cannon blasts that fire faster and also hit Flyers"},{"pair":["bolt","longshot"],"name":"Spotter","attack":"longshot","range":7,"damage":31,"every":1.2,"air":true,"ground":true,"text":"Lighter Longshot hits, fired much faster, a bit less range"},{"pair":["bolt","frost"],"name":"Ice Bolt","attack":"bolt","range":4,"damage":5,"every":0.5,"air":true,"ground":true,"chillSlow":0.25,"chillFor":1.5,"chill":1,"text":"Bolt shots that slow what they hit by 25% for 1.5s, and slowed enemies take 1 damage every 2s"},{"pair":["bolt","flak"],"name":"Sky Bolt","attack":"bolt","range":5,"damage":5,"every":0.5,"airSplash":0.9,"air":true,"ground":true,"text":"Bolt shots that splash around Flyers"},{"pair":["cannon","frost"],"name":"Frost Cannon","attack":"cannon","range":3.5,"damage":7.5,"every":1.2,"splash":1.2,"air":false,"ground":true,"chillSlow":0.25,"chillFor":1.5,"chill":1,"text":"Cannon splash that slows what it hits by 25% for 1.5s, and slowed enemies take 1 damage every 2s"},{"pair":["cannon","longshot"],"name":"Siege Gun","attack":"cannon","range":7,"damage":25,"every":2,"splash":1,"air":false,"ground":true,"text":"Heavy Cannon blasts from long range, ground only"},{"pair":["cannon","flak"],"name":"Air Burst","attack":"cannon","range":4.5,"damage":7.5,"every":1,"splash":1.2,"air":true,"ground":true,"text":"Cannon splash that hits Flyers too"},{"pair":["longshot","frost"],"name":"Cold Snap","attack":"longshot","range":9,"damage":32,"every":2,"air":true,"ground":true,"chillSlow":0.25,"chillFor":2,"chill":1,"text":"Longshot hits that slow by 25% for 2s, and slowed enemies take 1 damage every 2s"},{"pair":["longshot","flak"],"on":"longshot","name":"Skypiercer","attack":"longshot","range":9,"damage":35,"every":2,"vsAir":1.5,"airSplash":0.9,"air":true,"ground":true,"text":"Longshot hits that do 50% more to Flyers and splash around them"},{"pair":["longshot","flak"],"on":"flak","name":"Flak Lance","attack":"flak","range":8,"damage":15,"every":1,"splash":1.5,"groundShare":0.5,"air":true,"ground":true,"text":"Heavier Flak with more range: splash, half damage to ground"},{"pair":["frost","flak"],"name":"Hailstorm","attack":"flak","range":6,"damage":9,"every":0.8,"splash":1.2,"groundShare":0.5,"air":true,"ground":true,"chillSlow":0.25,"chillFor":1.5,"chill":1,"text":"Flak splash that slows what it hits by 25% for 1.5s (half damage to ground), and slowed enemies take 1 damage every 2s"}],"tiles":{"highRange":1.25,"swampFire":0.85}},"version":{"version":"0.1","build":5,"note":"Shown as v0.1.<build>. node tools/publish_play.cjs adds 1 to build each time it puts the game online."},"waves":{"baseHealth":20,"extraManaCap":3,"keepPerWave":10,"keepBoss":50,"runnerShare":0.25,"swarmPacks":2,"swarmPack":8,"bossPulses":4,"bossSpread":0.55,"bossNote":"Boss wave: the other enemies come in bossPulses groups, the last one bossSpread of the way through the time the Colossus takes to walk its road (stops not counted), so they reach the base about when it does","limits":{"slinger":4,"healer":2},"waves":[{"row":1,"mana":3,"count":[20,24],"extra":0,"new":["grunt"]},{"row":3,"mana":3,"count":[25,29],"extra":9,"new":["runner","brute"]},{"row":5,"mana":3,"count":[30,35],"extra":12,"new":["swarm","slinger"],"limits":{"slinger":1}},{"row":7,"mana":4,"count":[36,41],"extra":15,"new":["armoured","flyer"]},{"row":9,"mana":4,"count":[42,48],"extra":18,"new":["healer"]},{"row":11,"mana":5,"count":[49,55],"extra":21,"new":[],"elite":"warlord"},{"row":13,"mana":5,"count":[56,63],"extra":25,"new":[]},{"row":14,"mana":5,"count":[64,72],"extra":30,"new":[]},{"row":15,"mana":5,"count":[24,28],"extra":12,"new":[],"boss":"colossus"}]}} };
 // Board rules: tiles, placing, lanes and routes. No drawing in here, so it can be tested in Node
 // and rebuilt in C# later. Positions are in blocks (1 block = 3x3 cells) unless they say cells.
 var TD = globalThis.TD = globalThis.TD || {};
@@ -1259,7 +1299,7 @@ var TD = globalThis.TD = globalThis.TD || {};
     const T = (store, id, key) => TD.cards.total(store, id, key);
     const fx = (k) => TD.run.fx(run, k);
     return { run, wave, ways, fly, bx, by, t: 0, n: 0, plays: [], spikes, tar, killPay: 1 + TD.cards.step(run, 'killCoins') + (fx('killCoins') || 0), bossPay: TD.cards.step(run, 'bossCoins') || 1,
-      shield: Math.round((T(run.wfx, 'guard', 'shield') + T(run.powers, 'foundations', 'shield')) * TD.cards.baseCards(run)), blocked: 0,
+      shield: Math.round((T(run.wfx, 'guard', 'shield') + T(run.powers, 'foundations', 'shield')) * TD.cards.baseCards(run)) + (run.shieldLeft || 0), blocked: 0, // + the Keep's shield
       walls: TD.run.relic(run, 'walls') ? 1 : 0, patch: TD.run.relic(run, 'patch') ? TD.run.relic(run, 'patch').ignore : 0, linger: TD.run.relic(run, 'core') ? TD.run.relic(run, 'core').linger : 0, mending: TD.run.effectDef(fx('after') ? run.effect : null),
       tunnelPay: fx('tunnelCoins') || 1, slingerPay: fx('slingerCoins') || 1,
       closer: Math.min(6, T(run.wfx, 'counter', 'closer')), frostbite: 1 + T(run.powers, 'frostbite', 'more'),
@@ -1632,12 +1672,17 @@ var TD = globalThis.TD = globalThis.TD || {};
   // ---- Rest: heal, or upgrade a card for free ----
   function rest(run, what, uid) {
     if (run.phase !== 'rest') return false;
-    if (what === 0) heal(run, restHeal(run));
+    const done = run.restDone || 0;
+    if (what === 0) { if (done) return false; heal(run, restHeal(run)); }
+    else if (what === 2) { if (!done) return false; } // the Keep's extra upgrade: leave without using it
     else if (!restUpgradable(run).some((c) => c.uid === uid) || !upgradeCard(run, uid)) return false;
-    run.moves.push(what ? ['z', 1, uid] : ['z', 0]);
+    run.moves.push(what === 1 ? ['z', 1, uid] : ['z', what]);
+    if (what === 1 && done < restUps(run) && restUpgradable(run).length) { run.restDone = done + 1; return true; } // Armoury: upgrade one more
+    run.restDone = 0;
     leave(run);
     return true;
   }
+  const restUps = (run) => (run.perks && run.perks.restUps) || 0; // extra upgrades at a rest, from the Keep
   const restHeal = (run) => M().rest.heal + (G().relic(run, 'kit') ? G().relic(run, 'kit').heal : 0); // Field Kit
   const restUpgradable = (run) => deck(run).filter((c) => K().canUpgrade(c.id) && c.id !== 'relocate'); // Relocate is only upgraded at shops
 
@@ -1777,7 +1822,7 @@ var TD = globalThis.TD = globalThis.TD || {};
     return run;
   }
 
-  TD.map = { restHeal, relicPrice, healPrice, onward, makeMap, fair, here, choices, seen, goTo, deck, findCard, rest, restUpgradable, storeWhy, storeDo, cardPrice, sellPrice, dupPrice, upgradePrice, takeTreasure, eventDef, optionWhy, choose };
+  TD.map = { restUps, restHeal, relicPrice, healPrice, onward, makeMap, fair, here, choices, seen, goTo, deck, findCard, rest, restUpgradable, storeWhy, storeDo, cardPrice, sellPrice, dupPrice, upgradePrice, takeTreasure, eventDef, optionWhy, choose };
 })();
 
 // A run: the board, towers, the tiles on offer, coins, and what has been done. A run is saved as its seed
@@ -1795,7 +1840,7 @@ var TD = globalThis.TD = globalThis.TD || {};
   const relic = (run, id) => (run.relics && run.relics.includes(id) ? relicDef(id) : null); // the relic's numbers if you have it
   const effectDef = (id) => TD.data.effects.list.find((e) => e.id === id) || null;
   const fx = (run, key) => { const e = run.effect && effectDef(run.effect); return e ? e[key] : undefined; }; // a number from this run's boss effect
-  const maxBase = (run) => W().baseHealth + (fx(run, 'base') || 0);
+  const maxBase = (run) => W().baseHealth + (fx(run, 'base') || 0) + ((run.perks && run.perks.health) || 0); // the Keep's Base branch
   // choice: 'random', 'off', or an effect's id
   function pickEffect(seed, choice) {
     const list = TD.data.effects.list;
@@ -1834,14 +1879,19 @@ var TD = globalThis.TD = globalThis.TD || {};
     return true;
   }
 
-  function newRun(seed, modeId, effect) {
+  // loadout: the Keep's starting deck and perks (keep.js), saved with the run. Without one, the default deck and no perks.
+  function newRun(seed, modeId, effect, loadout) {
     const mode = D().modes.find((m) => m.id === modeId) || D().modes[0];
     const R = B().rng(seed), digs = B().rng(seed ^ 0x5bd1e995);
     const run = { seed, mode, R, board: B().newBoard(R, mode.roads), wave: 1, coins: 0, moves: [], cap: D().laneCap, note: '', digs, tunnels: [],
       towers: [], base: 0, danger: 0, keep: 0, mana: 0, phase: 'map', last: null, offers: [],
       map: TD.map.makeMap(seed), row: 0, at: null, mapR: B().rng(seed ^ 0x510e527f), fought: 0, fight: null, stop: null, met: [], said: '',
       stakes: 0, steps: 0, roadsDue: [], fixed: [], gift: null, blood: 0,
-      effect: pickEffect(seed, effect || 'off'), relics: [], relicOffer: null, relicR: B().rng(seed ^ 0x3c6ef372) };
+      effect: pickEffect(seed, effect || 'off'), relics: [], relicOffer: null, relicR: B().rng(seed ^ 0x3c6ef372),
+      loadout: loadout || null, perks: (loadout && { ...loadout }) || {} };
+    run.coins = run.perks.coins || 0;
+    run.shieldLeft = run.perks.shield || 0; // the Keep's shield: blocks the first damage of the run, across waves
+    run.firstUp = run.perks.firstLevel || 0; // the Keep's Armoury: the first tower placed starts at this level
     run.base = maxBase(run);
     run.cap += fx(run, 'cap') || 0;
     run.labels = relabel(new Map(), run.board, []);
@@ -1911,6 +1961,7 @@ var TD = globalThis.TD = globalThis.TD || {};
     for (const e of Object.keys(sim.wave.counts)) if (!run.met.includes(e)) run.met.push(e);
     run.last = null;
     run.base = sim.base;
+    run.shieldLeft = Math.min(run.shieldLeft || 0, sim.shield); // what is left of the Keep's shield
     run.mana = 0;
     const won = sim.base > 0, lanes = B().openEnds(run.board).length;
     const pay = Math.round((won ? K().waveCoins(run, sim.coins + laneCoins(run), lanes) : sim.coins) * run.mode.waveCoins) + (won ? K().flatCoins(run) : 0);
@@ -2117,7 +2168,7 @@ var TD = globalThis.TD = globalThis.TD || {};
   }
 
   function replay(saved, onMove) { // onMove(run, move) is told the start (move null) and every move, for the run log
-    const run = newRun(saved.seed, saved.mode, saved.effect || 'off');
+    const run = newRun(saved.seed, saved.mode, saved.effect || 'off', saved.loadout);
     if (onMove) onMove(run, null);
     for (const m of saved.moves) {
       let ok = true;
@@ -2182,8 +2233,11 @@ var TD = globalThis.TD = globalThis.TD || {};
     run.uid = 0;
     Object.assign(run, { hand: [], draw: [], discard: [], gone: [], powers: {}, wfx: freshWave(), waveDanger: 0, nextLevel: 1, nextMana: 0,
       played: 0, sold: 0, traps: [], killing: [], killBy: {}, nextLeft: 0, shop: null, rerolls: 0, tally: { towers: 0, other: 0, inWave: 0 } });
-    run.hand = K().start.hand.map((id) => ({ ...make(run, id), start: true }));
-    run.draw = run.deckR.shuffle(K().start.draw.map((id) => ({ ...make(run, id), start: true })));
+    if (run.loadout) TD.keep.deal(run, run.loadout); // the deck built in the Keep
+    else {
+      run.hand = K().start.hand.map((id) => ({ ...make(run, id), start: true }));
+      run.draw = run.deckR.shuffle(K().start.draw.map((id) => ({ ...make(run, id), start: true })));
+    }
     run.mana = waveMana(run);
   }
   const make = (run, id) => ({ uid: ++run.uid, id });
@@ -2283,7 +2337,7 @@ var TD = globalThis.TD = globalThis.TD || {};
   }
 
   const KEEP = ['towers', 'hand', 'draw', 'discard', 'gone', 'powers', 'wfx', 'waveDanger', 'nextLevel', 'nextMana', 'played', 'tally', 'sold', 'traps', 'killing',
-    'mana', 'board', 'labels', 'base', 'danger', 'coins', 'killBy', 'nextLeft', 'freeCard'];
+    'mana', 'board', 'labels', 'base', 'danger', 'coins', 'killBy', 'nextLeft', 'freeCard', 'firstUp'];
   function remember(run) { // one step of undo
     const copy = (v) => (Array.isArray(v) ? v.map((q) => (q && typeof q === 'object' ? { ...q } : q)) : v && v.constructor === Object && !v.tiles ? { ...v } : v);
     run.last = { moves: run.moves.length };
@@ -2317,7 +2371,8 @@ var TD = globalThis.TD = globalThis.TD || {};
     run.tally[d.tower ? 'towers' : 'other']++; // for the feedback after a run
     run.hand = run.hand.filter((c) => c !== card);
     if (d.tower && a.length === 3) { // Heirloom, or an upgraded tower card (level 2), whichever is higher
-      run.towers.push({ type: d.id, x: a[0], y: a[1], rot: a[2], level: Math.max(run.nextLevel, d.level || 1), target: C().towerDef(d.id).aim || 'first' }); // each tower starts on its own target (towers.json aim)
+      run.towers.push({ type: d.id, x: a[0], y: a[1], rot: a[2], level: Math.max(run.nextLevel, d.level || 1, run.firstUp || 1), target: C().towerDef(d.id).aim || 'first' });
+      run.firstUp = 0; // each tower starts on its own target (towers.json aim)
       if (run.nextLevel > 1 && --run.nextLeft <= 0) run.nextLevel = 1;
     }
     else if (d.tower || d.id === 'mastercraft') { // level a half, or combine
@@ -2440,8 +2495,10 @@ var TD = globalThis.TD = globalThis.TD || {};
     const { from, to } = K().odds, f = Math.min(1, Math.max(0, (row - from.row) / (to.row - from.row)));
     return from.of1000.map((p, k) => p + (to.of1000[k] - p) * f);
   }
+  // Danger 60 counts as rows further on, and the Keep's Luck moves chances up the tiers
+  const oddsFor = (run) => oddsAt(rowOf(run) + step(run, 'shopRows')).map((p, k) => Math.max(0, p + ((run.perks && run.perks.odds) ? run.perks.odds[k] : 0)));
   function roll(run, shown) {
-    const R = run.shopR, odds = oddsAt(rowOf(run) + step(run, 'shopRows')); // Danger 60 counts as rows further on
+    const R = run.shopR, odds = oddsFor(run);
     for (let tries = 0; ; tries++) {
       let z = R() * 1000, q = 0;
       while (q < odds.length - 1 && z >= odds[q]) z -= odds[q++];
@@ -2505,7 +2562,104 @@ var TD = globalThis.TD = globalThis.TD || {};
   };
 
   TD.cards = { def, plain, isUp, baseId, canUpgrade, count, total, make, drawCards, nameOf, tierOf, setup, newWave, endWave, extraMana, waveMana, cost, baseCost, power, why, play, undo, undoWhy, undoCost, remember, sell, canSell, sellLimit, drawMore, canDrawMore, wallOff, tarCells,
-    rollCard: (run) => roll(run, []), baseCards, towerPrice, sellTower, waveWhy, playInWave, waveCoins, flatCoins, oddsAt, openShop, price, rerollPrice, buy, reroll, effects, step, bloodCost, canBlood, gift, pickGift };
+    rollCard: (run) => roll(run, []), baseCards, towerPrice, sellTower, waveWhy, playInWave, waveCoins, flatCoins, oddsAt, oddsFor, openShop, price, rerollPrice, buy, reroll, effects, step, bloodCost, canBlood, gift, pickGift };
+})();
+
+// The Keep (KEEP.md, Q147): four branches bought with Keep points, and the starting deck built from what they unlock.
+// Nothing here touches the browser. The screen keeps a state { levels, deck, ups, first } and turns it into a loadout when a run starts.
+// A loadout is saved with the run, so a run replays the same whatever the Keep looks like later.
+var TD = globalThis.TD = globalThis.TD || {};
+
+(function () {
+  const KD = () => TD.data.keep, CD = () => TD.data.cards;
+  const branch = (id) => KD().branches.find((b) => b.id === id);
+  const fresh = () => ({ levels: Object.fromEntries(KD().branches.map((b) => [b.id, 0])), deck: defaultDeck(), ups: [], first: [] });
+  const defaultDeck = () => CD().start.hand.concat(CD().start.draw);
+  const level = (state, id) => (state.levels && state.levels[id]) || 0;
+  const bought = (state) => KD().branches.flatMap((b) => b.steps.slice(0, level(state, b.id)));
+  const spent = (state) => bought(state).reduce((n, s) => n + s.cost, 0);
+  const left = (state, earned) => earned - spent(state);
+  const next = (state, id) => branch(id).steps[level(state, id)] || null;
+  function buyWhy(state, earned, id) {
+    const s = next(state, id);
+    return !s ? 'All bought' : s.cost > left(state, earned) ? `Needs ${s.cost} points` : '';
+  }
+  function buy(state, earned, id) {
+    if (buyWhy(state, earned, id)) return false;
+    state.levels = { ...state.levels, [id]: level(state, id) + 1 };
+    return true;
+  }
+
+  // What the bought steps add up to
+  function perks(state) {
+    const p = { unlocked: KD().unlocked.slice(), ups: 0, restUps: 0, firstLevel: 0, health: 0, shield: 0, pick: 0, coins: 0, odds: [0, 0, 0, 0, 0] };
+    for (const s of bought(state)) {
+      if (s.unlock) p.unlocked.push(...s.unlock);
+      for (const k of ['ups', 'restUps', 'health', 'shield', 'pick', 'coins']) p[k] += s[k] || 0;
+      if (s.firstLevel) p.firstLevel = Math.max(p.firstLevel, s.firstLevel);
+      if (s.odds) p.odds = p.odds.map((v, i) => v + s.odds[i]);
+    }
+    p.pick = Math.min(p.pick, CD().hand);
+    return p;
+  }
+  const isTower = (id) => !!(CD().list.find((d) => d.id === id) || {}).tower;
+  const damageTower = (id) => isTower(id) && TD.combat.towerDef(id).damage > 0; // Frost slows, so it doesn't count
+  const choosable = (state) => CD().list.filter((d) => perks(state).unlocked.includes(d.id) && !KD().deck.never.includes(d.id)).map((d) => d.id);
+
+  // Why this deck can't start a run, or ''. ups and first are positions in the deck.
+  function deckWhy(state) {
+    const p = perks(state), d = KD().deck, deck = state.deck || [], n = {};
+    if (deck.length !== d.size) return `The deck needs ${d.size} cards (it has ${deck.length})`;
+    for (const id of deck) {
+      if (!choosable(state).includes(id)) return `${TD.cards.nameOf(id)} isn't unlocked`;
+      if ((n[id] = (n[id] || 0) + 1) > d.copies) return `At most ${d.copies} copies of ${TD.cards.nameOf(id)}`;
+    }
+    if (deck.filter(isTower).length < d.towers) return `At least ${d.towers} towers`;
+    const ups = state.ups || [], first = state.first || [];
+    if (ups.length > p.ups) return `Only ${p.ups} upgraded card${p.ups === 1 ? '' : 's'}`;
+    if (ups.some((i) => !deck[i] || !TD.cards.canUpgrade(deck[i]))) return "A card marked upgraded can't be upgraded";
+    if (first.length > p.pick) return p.pick ? `Only ${p.pick} card${p.pick === 1 ? '' : 's'} can be picked for the first hand` : 'Picking your first hand needs Luck';
+    if (first.some((i) => !deck[i]) || new Set(ups).size !== ups.length || new Set(first).size !== first.length) return 'Something in the deck is out of date';
+    return '';
+  }
+  // Fix what a change to the deck or the Keep left behind: marks on cards that are gone, too many marks
+  function tidy(state) {
+    const p = perks(state), deck = state.deck || [];
+    state.ups = [...new Set(state.ups || [])].filter((i) => deck[i] && TD.cards.canUpgrade(deck[i])).slice(0, p.ups);
+    state.first = [...new Set(state.first || [])].filter((i) => deck[i]).slice(0, p.pick);
+    return state;
+  }
+
+  // The loadout a run starts with. Without a valid deck, the default deck is used (the Keep's other steps still count).
+  function loadout(state) {
+    const p = perks(state), ok = !deckWhy(state);
+    const deck = (ok ? state.deck : defaultDeck()).map((id, i) => (ok && state.ups.includes(i) ? id + '+' : id));
+    let first = ok ? state.first.slice() : [];
+    const plain = deck.map((id) => id.replace(/\+$/, '')), def = defaultDeck();
+    if (!first.length && plain.slice().sort().join() === def.slice().sort().join()) { // the default deck deals the default first hand
+      const used = new Set();
+      first = CD().start.hand.map((id) => { const i = plain.findIndex((q, k) => q === id && !used.has(k)); used.add(i); return i; });
+    }
+    return { deck, first, health: p.health, shield: p.shield, coins: p.coins, odds: p.odds, restUps: p.restUps, firstLevel: p.firstLevel };
+  }
+
+  // The first hand: the picked cards, then (if there's room) two damage towers that cost 3 or less together, then random cards
+  function deal(run, load) {
+    const cards = load.deck.map((id) => TD.cards.make(run, id)), size = CD().hand;
+    const hand = load.first.slice(0, size).map((i) => cards[i]).filter(Boolean);
+    let rest = run.deckR.shuffle(cards.filter((c) => !hand.includes(c)));
+    const cost = (c) => TD.cards.baseCost(c.id), dmg = (c) => damageTower(TD.cards.baseId(c.id));
+    if (hand.length <= size - 2 && hand.filter(dmg).length < 2) {
+      const towers = rest.filter(dmg).sort((a, b) => cost(a) - cost(b)); // the shuffle breaks ties
+      const need = 2 - hand.filter(dmg).length, take = towers.slice(0, need);
+      if (take.length === need && (need < 2 || cost(take[0]) + cost(take[1]) <= 3)) { hand.push(...take); rest = rest.filter((c) => !take.includes(c)); }
+    }
+    while (hand.length < size && rest.length) hand.push(rest.shift());
+    run.hand = hand.map((c) => ({ ...c, start: true }));
+    run.draw = rest.map((c) => ({ ...c, start: true }));
+  }
+
+  TD.keep = { fresh, defaultDeck, level, spent, left, next, buyWhy, buy, perks, choosable, isTower, deckWhy, tidy, loadout, deal, branch };
 })();
 
 // Drawing: the fog, tiles, roads, routes and walk-test dots. Nothing here changes the run.
@@ -3026,13 +3180,19 @@ var TD = globalThis.TD = globalThis.TD || {};
   // ---- Saving (seed plus moves). A fight is only saved once it is over, so reloading restarts that wave. ----
   const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private window */ } };
   const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
-  const save = () => store(SAVE, { seed: run.seed, mode: run.mode.id, effect: run.effect || 'off', moves: run.moves, banked: run.banked });
+  const save = () => store(SAVE, { seed: run.seed, mode: run.mode.id, effect: run.effect || 'off', loadout: run.loadout, moves: run.moves, banked: run.banked });
   function load() {
     const s = read(SAVE);
     if (!s || !Number.isFinite(s.seed) || !Array.isArray(s.moves)) return null;
     try { const r = G.replay(s); r.banked = !!s.banked; return r; } catch (e) { return null; }
   }
-  const keepTotal = () => read(KEEP) || 0;
+  const keepTotal = () => read(KEEP) || 0; // Keep points earned in every run (spent ones are worked out from the steps bought)
+  // ---- The Keep (keep.js): the steps bought and the starting deck, kept in the browser ----
+  const KSTATE = 'td0012-keepstate', KP = TD.keep;
+  const keepState = () => KP.tidy({ ...KP.fresh(), ...(read(KSTATE) || {}) });
+  const putState = (st) => store(KSTATE, KP.tidy(st));
+  const loadoutNow = () => KP.loadout(keepState());
+  const fresh = (seed, m) => G.newRun(seed, m, effectChoice, loadoutNow()); // a new run starts with the Keep as it is now
   const newSeed = () => 1 + Math.floor(Math.random() * 999999);
 
   function start(r) {
@@ -3091,7 +3251,7 @@ var TD = globalThis.TD = globalThis.TD || {};
   function stats() {
     const list = preview ? preview.lanes : every, roads = list.filter((l) => !l.tunnel), dug = list.length - roads.length;
     $('wave').textContent = run.row > M.rows ? 'Boss' : run.row + '/' + M.rows;
-    $('base').textContent = sim ? sim.base : run.base;
+    $('base').textContent = (sim ? sim.base : run.base) + (!sim && run.shieldLeft ? ' +' + run.shieldLeft : ''); // + the Keep's shield
     $('mana').textContent = run.mana;
     $('coins').textContent = run.coins + (sim ? Math.floor(sim.coins) : 0);
     $('lanes').textContent = roads.length + '/' + run.cap + (dug ? ' +' + dug : '');
@@ -3549,7 +3709,7 @@ var TD = globalThis.TD = globalThis.TD || {};
   }
 
   // ---- The run log: the saved moves replayed, written out stop by stop and wave by wave ----
-  const savedRun = () => ({ seed: run.seed, mode: run.mode.id, effect: run.effect || 'off', moves: run.moves });
+  const savedRun = () => ({ seed: run.seed, mode: run.mode.id, effect: run.effect || 'off', loadout: run.loadout, moves: run.moves });
   const MOVE_NAMES = { b: 'Bought', q: 'Shop reroll', x: 'Sold', z: 'Rest', $: 'Map shop', o: 'Treasure', v: 'Event choice', h: 'Relic', g: 'Free card', k: 'Stakes', e: 'Broke a seal', p: 'Tile', s: 'Skipped tile', r: 'Swapped tiles', y: 'Sold tower', d: 'Left shop' };
   function runLog(saved) {
     const out = [], pile = (r) => [...r.hand, ...r.draw, ...r.discard, ...r.gone];
@@ -3749,7 +3909,7 @@ var TD = globalThis.TD = globalThis.TD || {};
   function drawOver() {
     $('overcount').textContent = 'Run ' + Math.max(1, feedback().length); // how many runs Share logs will send (the last 15 are kept)
     const won = run.phase === 'won', head = el('div', won ? 'You beat the boss!' : `Your base fell on wave ${run.wave}, row ${run.row}`, 'head');
-    lines($('overtext'), head, `${run.keep} Keep points from this run, ${keepTotal()} in total.`, el('small', `${run.mode.name}, seed ${run.seed}. Base ${run.base}, ${run.coins} coins, ${run.towers.length} towers.${run.relics.length ? ' Relics: ' + run.relics.map((id) => G.relicDef(id).name).join(', ') + '.' : ''}${run.effect ? ' Boss effect: ' + G.effectDef(run.effect).name + '.' : ''} The Keep to spend points in isn't built yet. Game ${VERSION}.`));
+    lines($('overtext'), head, `${run.keep} Keep points from this run. ${KP.left(keepState(), keepTotal())} to spend in the Keep.`, el('small', `${run.mode.name}, seed ${run.seed}. Base ${run.base}, ${run.coins} coins, ${run.towers.length} towers.${run.relics.length ? ' Relics: ' + run.relics.map((id) => G.relicDef(id).name).join(', ') + '.' : ''}${run.effect ? ' Boss effect: ' + G.effectDef(run.effect).name + '.' : ''} Game ${VERSION}.`));
   }
 
   // ---- The map ----
@@ -3833,12 +3993,19 @@ var TD = globalThis.TD = globalThis.TD || {};
 
   function drawRest() {
     const max = G.maxBase(run), heal = Math.min(MP.restHeal(run), max - run.base);
-    lines($('resttext'), el('div', 'Rest', 'head'), `Heal the base, or upgrade one card for free. Base ${run.base} of ${max}.`);
-    $('restheal').textContent = heal > 0 ? `Heal ${heal}` : 'Heal (full)';
-    $('restheal').disabled = heal <= 0;
+    const more = MP.restUps(run), done = run.restDone || 0;
+    if (done) { // the Keep's Armoury: another upgrade, or leave
+      lines($('resttext'), el('div', 'Rest', 'head'), `Upgrade another card for free (${more - done + 1} left), or leave.`);
+      $('restheal').textContent = 'Leave';
+      $('restheal').disabled = false;
+    } else {
+      lines($('resttext'), el('div', 'Rest', 'head'), `Heal the base, or upgrade ${more ? more + 1 + ' cards' : 'one card'} for free. Base ${run.base} of ${max}.`);
+      $('restheal').textContent = heal > 0 ? `Heal ${heal}` : 'Heal (full)';
+      $('restheal').disabled = heal <= 0;
+    }
     $('restup').disabled = !MP.restUpgradable(run).length;
   }
-  const restHeal = () => { const was = run.base; if (MP.rest(run, 0)) after(`The base healed ${run.base - was}.`); };
+  const restHeal = () => { if (run.restDone) { if (MP.rest(run, 2)) after(); return; } const was = run.base; if (MP.rest(run, 0)) after(`The base healed ${run.base - was}.`); };
   const restUp = () => pickCards('Upgrade a card', 'Free at a rest. Relocate can only be upgraded at a shop.', byTier(MP.restUpgradable(run)), (c) => [upText(c)],
     (c) => { const name = K.nameOf(c.id); if (MP.rest(run, 1, c.uid)) after(name + ' upgraded.'); }, tierTag);
 
@@ -4106,6 +4273,67 @@ var TD = globalThis.TD = globalThis.TD || {};
     }
   }
 
+  // ---- The Keep and the deck builder ----
+  const stepText = (s) => s.text || ((s.name ? s.name + ': ' : 'Unlock ') + s.unlock.map((id) => K.nameOf(id)).join(', '));
+  function drawKeep() {
+    const st = keepState(), earned = keepTotal();
+    $('keeppoints').textContent = `${KP.left(st, earned)} points to spend (${earned} earned, ${KP.spent(st)} spent). What you buy counts from your next run.`;
+    $('keepbranches').replaceChildren(...TD.data.keep.branches.map((b) => {
+      const box = el('div', null, 'branch'), have = KP.level(st, b.id), list = el('ol');
+      box.append(el('h3', `${b.name} (${have} of ${b.steps.length})`), el('small', b.text));
+      b.steps.forEach((s, i) => {
+        const li = el('li', (i < have ? '✔ ' : '') + stepText(s) + (i < have ? '' : ` (${s.cost})`), i < have ? 'got' : i > have ? 'later' : '');
+        if (i === have) {
+          const why = KP.buyWhy(st, earned, b.id), btn = el('button', 'Buy', why ? '' : 'go');
+          btn.disabled = !!why; btn.title = why; btn.onclick = () => buyStep(b.id);
+          li.append(btn);
+        }
+        list.append(li);
+      });
+      box.append(list);
+      return box;
+    }));
+    $('keeptest').hidden = location.protocol === 'https:'; // test buttons only on a local page
+  }
+  function buyStep(id) { const st = keepState(); if (KP.buy(st, keepTotal(), id)) { putState(st); drawKeep(); toast('Bought. It counts from your next run.'); } }
+  const showKeep = (on) => { if (on) { sheet(false); showDeck(false); drawKeep(); } $('keepsheet').hidden = !on; };
+  const showDeck = (on) => { if (on) { sheet(false); $('keepsheet').hidden = true; drawDeck(); } $('decksheet').hidden = !on; };
+  const without = (list, i) => list.filter((q) => q !== i).map((q) => (q > i ? q - 1 : q)); // marks after a card is taken out
+  function editDeck(fn) { const st = keepState(); fn(st); putState(st); drawDeck(); }
+  function drawDeck() {
+    const st = keepState(), p = KP.perks(st), d = TD.data.keep.deck, can = KP.choosable(st);
+    const locked = TD.data.cards.list.filter((c) => !c.shopOnly && !can.includes(c.id)).length;
+    $('decknote').textContent = `${d.size} cards, at most ${d.copies} of a card, at least ${d.towers} towers. Tap a card to take it out.`
+      + (p.ups ? ` Upgraded (+): ${st.ups.length} of ${p.ups}.` : '') + (p.pick ? ` First hand: ${st.first.length} of ${p.pick} picked, the rest dealt.` : '')
+      + (locked ? ` ${locked} more cards unlock in the Keep's Cards branch.` : '') + ' Changes count from your next run.';
+    $('decklist').replaceChildren(...st.deck.map((id, i) => {
+      const slot = el('div', null, 'slot'), up = st.ups.includes(i), shown = up ? id + '+' : id, b = cardButton(shown, K.baseCost(shown));
+      b.onclick = () => editDeck((s) => { s.deck.splice(i, 1); s.ups = without(s.ups, i); s.first = without(s.first, i); });
+      b.title = 'Take out. ' + b.title;
+      slot.append(b);
+      const mark = (label, on, ok, flip) => { const m = el('button', label, on ? 'on' : ''); m.setAttribute('aria-pressed', on); m.disabled = !on && !ok; m.onclick = () => editDeck(flip); slot.append(m); };
+      if (p.ups && K.canUpgrade(id)) mark(up ? 'Upgraded' : 'Upgrade', up, st.ups.length < p.ups, (s) => { s.ups = up ? s.ups.filter((q) => q !== i) : s.ups.concat(i); });
+      if (p.pick) { const on = st.first.includes(i); mark(on ? 'In 1st hand' : '1st hand', on, st.first.length < p.pick, (s) => { s.first = on ? s.first.filter((q) => q !== i) : s.first.concat(i); }); }
+      return slot;
+    }));
+    const why = KP.deckWhy(st);
+    $('deckstatus').textContent = why ? why + '. Until that is fixed, runs start with the default deck.' : 'Ready: your next run starts with this deck.';
+    $('deckstatus').className = why ? 'bad' : '';
+    const copies = (id) => st.deck.filter((q) => q === id).length;
+    $('deckadd').replaceChildren(...byKind(can.map((id) => ({ id }))).map(({ id }) => {
+      const b = cardButton(id, K.baseCost(id), copies(id) ? 'x' + copies(id) : '');
+      b.disabled = st.deck.length >= d.size || copies(id) >= d.copies;
+      b.onclick = () => editDeck((s) => { s.deck.push(id); });
+      return b;
+    }));
+  }
+  $('keepbtn').onclick = $('overkeep').onclick = () => showKeep(true); $('deckbtn').onclick = $('overdeck').onclick = $('keepdeck').onclick = () => showDeck(true);
+  $('keepclose').onclick = () => showKeep(false); $('deckclose').onclick = () => showDeck(false);
+  $('keepsheet').onclick = (e) => { if (e.target === $('keepsheet')) showKeep(false); }; $('decksheet').onclick = (e) => { if (e.target === $('decksheet')) showDeck(false); };
+  $('deckdefault').onclick = () => editDeck((s) => { s.deck = KP.defaultDeck(); s.ups = []; s.first = []; });
+  $('keepgive').onclick = () => { store(KEEP, keepTotal() + TD.data.keep.testPoints); drawKeep(); };
+  $('keepreset').onclick = () => { if (confirm('Reset the Keep? Every step goes back, the points come back, and the deck goes back to the default.')) { store(KSTATE, null); drawKeep(); } };
+
   // ---- Buttons and keys ----
   const home = () => { view.home(run.board); dirty = true; };
   const fit = () => { view.fit(preview ? preview.spot.board : run.board); dirty = true; };
@@ -4137,7 +4365,7 @@ var TD = globalThis.TD = globalThis.TD || {};
     $('autosend').checked = read(NOSEND) !== true;
     $('sheet').hidden = !on;
   };
-  const restart = () => { sheet(false); start(G.newRun(run.seed, run.mode.id, run.effect || 'off')); };
+  const restart = () => { sheet(false); start(G.newRun(run.seed, run.mode.id, run.effect || 'off', run.loadout)); }; // the same run, with the deck and Keep it had
   const pauseIt = () => { if (sim) { paused = !paused; drawFight(); dirty = true; } };
   const back = () => { if (!$('picksheet').hidden) { $('picksheet').hidden = true; return; } if (mapLook) { mapLook = false; refresh(); return; } if (sim) { card = null; drawFight(); } else if (sealing !== null) { sealing = null; refresh(); } else if (hold || selected !== null || card !== null) drop(); else cancelTile(); };
   $('mapbtn').onclick = lookMap; $('mapboard').onclick = lookMap; $('mappiles').onclick = $('storepiles').onclick = () => piles(true);
@@ -4173,12 +4401,12 @@ var TD = globalThis.TD = globalThis.TD || {};
   window.addEventListener('online', flushOutbox);
   $('sheet').onclick = (e) => { if (e.target === $('sheet')) sheet(false); };
   $('again').onclick = restart; $('overagain').onclick = restart;
-  $('overnew').onclick = () => start(G.newRun(newSeed(), run.mode.id, effectChoice));
-  $('newrun').onclick = () => { const m = mode; sheet(false); start(G.newRun(newSeed(), m, effectChoice)); };
+  $('overnew').onclick = () => start(fresh(newSeed(), run.mode.id));
+  $('newrun').onclick = () => { const m = mode; sheet(false); start(fresh(newSeed(), m)); };
   $('useseed').onclick = () => {
     const n = parseInt($('seedin').value, 10), m = mode;
     if (!(n > 0)) return;
-    sheet(false); start(G.newRun(n, m, effectChoice));
+    sheet(false); start(fresh(n, m));
   };
   window.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
@@ -4187,6 +4415,8 @@ var TD = globalThis.TD = globalThis.TD || {};
     if (!$('feedbacksheet').hidden) { if (e.key === 'Escape') showFeedback(false); return; }
     if (!$('pilesheet').hidden) { if (e.key === 'Escape') piles(false); return; }
     if (!$('picksheet').hidden) { if (e.key === 'Escape') $('picksheet').hidden = true; return; }
+    if (!$('keepsheet').hidden) { if (e.key === 'Escape') showKeep(false); return; }
+    if (!$('decksheet').hidden) { if (e.key === 'Escape') showDeck(false); return; }
     if (!$('sheet').hidden) { if (e.key === 'Escape') sheet(false); return; }
     const k = e.key.toLowerCase(), p = panel();
     const byLetter = p === 'placing' && k.length === 1 && lanes.find((l) => V.letter(l.label).toLowerCase() === k);
@@ -4222,7 +4452,7 @@ var TD = globalThis.TD = globalThis.TD || {};
   }
 
   view.resize();
-  start(load() || G.newRun(newSeed(), 'normal', effectChoice));
+  start(load() || fresh(newSeed(), 'normal'));
   flushOutbox(); // anything left from last time
   if (!run.moves.length) sheet(true);
   requestAnimationFrame(frame);
